@@ -29,7 +29,7 @@ rootless=$(timeout 15 podman info --format '{{.Host.Security.Rootless}}') \
 [[ "$rootless" == true ]] || fail "Run this test in a sandbox session with a rootless Podman engine."
 
 if ! timeout 15 podman image exists "$image"; then
-    fail "Image $image is unavailable in this session. Register rocky9-systemd.json with --container-toolchain add from Windows PowerShell."
+    fail "Image $image is unavailable in this session. Register rocky9-systemd.json with --container-toolchain add on the host (see README.md)."
 fi
 
 read -r token < /proc/sys/kernel/random/uuid
