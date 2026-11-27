@@ -6,9 +6,18 @@ A Rocky Linux 9 init image for end-to-end tests that manage systemd services in 
 
 Every sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`,
 `opencode-container`, `pi-container`, or `antigravity-container`) shares one
-host toolchain library. Register `rocky9-systemd.json` once on the host from an
-operator-controlled directory outside every session-writable workspace: the
-wrapper refuses recipe files inside a session's writable mounts.
+host toolchain library. `build.sh` (Linux and WSL) and `build.ps1` (Windows)
+install the kit's recipe, `rocky9-systemd.json`, in your configuration
+directory, outside every session-writable workspace: the wrapper refuses recipe
+files inside a session's writable mounts. Nothing is built: the recipe pins the
+Rocky Linux 9 init image by digest, and registration pulls it. The scripts end
+by printing the registration command; run it as printed.
+
+**Why not from `~`.** `--container-toolchain add` also refuses a recipe inside
+the directory it runs from, or inside that directory's parent when setup saved
+the worktree scope. The recipe directory is inside your home directory, so the
+printed command first enters the kit directory, or the kit's `tests` directory
+when the kit sits directly in your home directory.
 
 ### Linux and WSL
 
@@ -28,24 +37,36 @@ Prerequisites:
   standalone WSL2, ensure `[boot]` has `systemd=true` in `/etc/wsl.conf`); if
   the host is ineligible, session launch announces `systemd containers and
   explicit limits for nested containers are unavailable`;
-- on standalone WSL2, keep this checkout and copied recipe files on the native
+- on standalone WSL2, keep this checkout and the recipe directory on the native
   WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c`
   (`drvfs`) for Unix permissions, performance, and LF line endings;
 - a configured sandbox wrapper (`--container-setup`) with an engine image that
   supports nested systemd cgroup delegation;
+- Python 3, which the sandbox wrappers also need on the host;
 - network access to Docker Hub during registration only (behind a
   TLS-intercepting proxy, enable host CA trust in `--container-setup`).
 
-From this checkout, copy the recipe outside every workspace, move outside the
-checkout, and register it with any sandbox wrapper:
+Install the recipe as your own user, not root:
 
 ```bash
-recipe_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rocky9-systemd-toolchain"
-mkdir -p "$recipe_dir"
-cp ./rocky9-systemd.json "$recipe_dir/rocky9-systemd.json"
-cd ~
-sandbox-container --container-toolchain add "$recipe_dir/rocky9-systemd.json"
+git clone https://github.com/yarilc/rocky9-systemd-toolchain.git ~/kits/rocky9-systemd-toolchain
+cd ~/kits/rocky9-systemd-toolchain
+./build.sh
 ```
+
+`build.sh` writes `rocky9-systemd-1.0.0.json` to
+`${XDG_CONFIG_HOME:-~/.config}/rocky9-systemd-toolchain` (choose another
+directory outside the kit with `--recipe-dir DIR`), then prints the recipe path
+and the registration command (`--no-register-hint` leaves both out). With the
+clone above, it prints:
+
+```bash
+cd /home/me/kits/rocky9-systemd-toolchain && sandbox-container --container-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json
+```
+
+Any wrapper can run it in place of `sandbox-container`. A recipe copied by hand
+as `rocky9-systemd.json` with an earlier version of this README can be deleted:
+it has the same content.
 
 The wrapper pulls the pinned image into the shared toolchain library and runs
 an offline check for Rocky Linux 9 and systemd. Sessions that already have a
@@ -72,25 +93,38 @@ follow [Linux and WSL](#linux-and-wsl).
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured
-  sandbox wrapper (`--container-setup`);
-- this checkout and the recipe folder on a local Windows drive letter;
+  sandbox wrapper (`--container-setup`), for registration;
+- Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
+- this checkout and the recipe directory on a local Windows drive letter;
 - network access to Docker Hub from the machine during registration (on a
   network that re-signs TLS, import Windows certificates once with
   `podman machine stop`, `podman machine set --import-native-ca`,
   `podman machine start`).
 
-From PowerShell in this checkout, copy the recipe outside every
-session-writable workspace and register it from outside the workspace with any
-sandbox wrapper (for example `sandbox-container` or `codex-container`):
+From PowerShell, in this checkout on a local drive, install the recipe:
 
 ```powershell
-$recipeDir = Join-Path $env:LOCALAPPDATA 'rocky9-systemd-toolchain'
-New-Item -ItemType Directory -Force -Path $recipeDir | Out-Null
-$recipe = Join-Path $recipeDir 'rocky9-systemd.json'
-Copy-Item -LiteralPath .\rocky9-systemd.json -Destination $recipe
-Set-Location $env:USERPROFILE
-sandbox-container --container-toolchain add $recipe
+git clone https://github.com/yarilc/rocky9-systemd-toolchain.git C:\Kits\rocky9-systemd-toolchain
+cd C:\Kits\rocky9-systemd-toolchain
+.\build.ps1
 ```
+
+`build.ps1` copies the recipe itself and does not use the Podman Machine. It
+writes `rocky9-systemd-1.0.0.json` under
+`%LOCALAPPDATA%\rocky9-systemd-toolchain` (override with `-RecipeDir`, on a
+drive letter outside the kit), then prints the recipe path and the
+registration commands. With the clone above, it prints:
+
+```powershell
+Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain'
+sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-systemd-1.0.0.json'
+```
+
+Run both lines with any sandbox wrapper, for example `sandbox-container` or
+`codex-container`. Do not run them from your home folder, which contains
+`%LOCALAPPDATA%`. A recipe copied by hand as `rocky9-systemd.json`
+with an earlier version of this README can be deleted.
 
 Listing, verifying, and removing work the same way from PowerShell (`list`,
 `verify rocky9-systemd`, `remove rocky9-systemd`). If you recreate the Podman
