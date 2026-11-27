@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "name": "rocky9-systemd",
+  "version": "1.0.0",
+  "default": false,
+  "images": [
+    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086"
+  ],
+  "check": [
+    "podman",
+    "run",
+    "--rm",
+    "--network=none",
+    "--pull=never",
+    "--entrypoint",
+    "/bin/sh",
+    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086",
+    "-ec",
+    ". /etc/os-release; test \"$ID\" = rocky; test \"${VERSION_ID%%.*}\" = 9; test -x /sbin/init; systemctl --version"
+  ],
+  "notes": [
+    "Rocky Linux 9 init image for end-to-end tests of systemd services.",
+    "Start the pinned image with podman run --detach --systemd=always --network=none --pull=never --entrypoint /sbin/init IMAGE, using the reference listed below."
+  ]
+}
