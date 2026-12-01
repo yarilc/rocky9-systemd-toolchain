@@ -6,6 +6,8 @@
 #
 # Usage: ./build.sh [OPTIONS]
 #
+#   --arch ARCH           target Linux architecture: x86_64 or aarch64
+#                         (default: host architecture; amd64/x64/arm64 normalized)
 #   --recipe-dir DIR      where to write the recipe and mirror profile
 #                         (default: ${XDG_CONFIG_HOME:-$HOME/.config}/rocky9-systemd-toolchain)
 #   --mirror-name NAME    installed mirror profile name (default: rocky9)
@@ -30,12 +32,14 @@ usage() {
 kit=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 default_config_root=${XDG_CONFIG_HOME:-${HOME:+$HOME/.config}}
 recipe_dir=${default_config_root:+$default_config_root/rocky9-systemd-toolchain}
+arch=''
 mirror_name='rocky9'
 mirror_default=false
 register_hint=true
 
 while (($#)); do
     case "$1" in
+        --arch) (($# >= 2)) || die '--arch needs an architecture (x86_64 or aarch64)'; arch=$2; shift 2 ;;
         --recipe-dir) (($# >= 2)) || die '--recipe-dir needs a directory'; recipe_dir=$2; shift 2 ;;
         --mirror-name) (($# >= 2)) || die '--mirror-name needs a profile name'; mirror_name=$2; shift 2 ;;
         --mirror-default) mirror_default=true; shift ;;
@@ -58,6 +62,7 @@ command -v python3 >/dev/null || die 'python3 is not installed; the sandbox wrap
 python3 -I - \
     "$kit" \
     "$recipe_dir" \
+    "$arch" \
     "$mirror_name" \
     "$mirror_default" \
     "$register_hint" \
@@ -74,6 +79,7 @@ import tempfile
 (
     kit_arg,
     recipe_dir_arg,
+    arch_arg,
     mirror_name,
     mirror_default_arg,
     register_hint_arg,
@@ -85,6 +91,13 @@ register_hint = register_hint_arg == 'true'
 
 TOOL = 'rocky9-systemd'
 DEFAULT_MIRROR_NAME = 'rocky9'
+ARCH_MAP = {
+    'x86_64': 'x86_64',
+    'amd64': 'x86_64',
+    'x64': 'x86_64',
+    'aarch64': 'aarch64',
+    'arm64': 'aarch64',
+}
 NAME_RE = re.compile(r'[a-z0-9][a-z0-9._-]{0,63}')
 VERSION_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._+-]{0,63}')
 MAX_PROFILE_BYTES = 65536
@@ -155,8 +168,32 @@ if is_same_or_inside(recipe_dir_abs, kit) or is_same_or_inside(recipe_dir_resolv
     die(f'the recipe directory {recipe_dir_abs} is inside the kit; the sandbox refuses recipes inside '
         "a session's writable mounts, so choose a directory outside it (--recipe-dir)")
 
+recipes_dir = kit / 'recipes'
+mirrors_dir = kit / 'mirrors'
+recipe_arches = {
+    path.name[len(f'{TOOL}.'):-len('.json')]
+    for path in recipes_dir.glob(f'{TOOL}.*.json')
+    if path.is_file()
+}
+mirror_arches = {
+    path.name[len(f'{DEFAULT_MIRROR_NAME}.'):-len('.json')]
+    for path in mirrors_dir.glob(f'{DEFAULT_MIRROR_NAME}.*.json')
+    if path.is_file()
+}
+available_arches = sorted(recipe_arches & mirror_arches)
+if not available_arches:
+    die(f'no reviewed {TOOL} recipe and {DEFAULT_MIRROR_NAME} mirror pair found under {recipes_dir} and {mirrors_dir}')
+
+raw_arch = arch_arg or os.uname().machine
+selected_arch = ARCH_MAP.get(raw_arch.lower())
+if selected_arch is None:
+    die(f'unsupported architecture {raw_arch!r}; use one of: {", ".join(available_arches)}')
+if selected_arch not in available_arches:
+    die(f'no reviewed Rocky Linux 9 recipe and mirror pair for architecture {selected_arch}; '
+        f'available: {", ".join(available_arches)} (see README.md)')
+
 # Load and validate the recipe before touching the filesystem.
-source_recipe = kit / f'{TOOL}.json'
+source_recipe = recipes_dir / f'{TOOL}.{selected_arch}.json'
 try:
     recipe_bytes = source_recipe.read_bytes()
     recipe_obj = json.loads(recipe_bytes.decode('utf-8'))
@@ -173,7 +210,7 @@ recipe_filename = f'{TOOL}-{recipe_version}.json'
 if not NAME_RE.fullmatch(mirror_name):
     die(f'invalid --mirror-name {mirror_name!r}: must match [a-z0-9][a-z0-9._-]{{0,63}}')
 
-source_mirror = kit / 'mirrors' / f'{DEFAULT_MIRROR_NAME}.json'
+source_mirror = mirrors_dir / f'{DEFAULT_MIRROR_NAME}.{selected_arch}.json'
 try:
     mirror_raw_bytes = source_mirror.read_bytes()
     mirror_obj = json.loads(mirror_raw_bytes.decode('utf-8'))
@@ -230,7 +267,7 @@ recipe_path = recipe_dir_abs / recipe_filename
 write_atomic(recipe_dir_abs, mirror_filename, mirror_bytes)
 mirror_path = recipe_dir_abs / mirror_filename
 
-print(f'\nInstalled the {TOOL} {recipe_version} recipe (nothing to build: it pins the image by digest)')
+print(f'\nInstalled the {TOOL} {recipe_version} recipe ({selected_arch}; nothing to build: it pins the image by digest)')
 print(f'and the {mirror_name} Rocky Linux 9 RPM mirror profile.')
 
 if register_hint:

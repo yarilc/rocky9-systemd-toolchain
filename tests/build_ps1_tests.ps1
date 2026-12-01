@@ -9,8 +9,10 @@ $ErrorActionPreference = 'Stop'
 
 $kit = Split-Path -Parent $PSScriptRoot
 $buildScript = Join-Path $kit 'build.ps1'
-$rocky9Recipe = Join-Path $kit 'rocky9-systemd.json'
-$mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'rocky9.json'
+$rocky9Recipe = Join-Path (Join-Path $kit 'recipes') 'rocky9-systemd.x86_64.json'
+$rocky9Arm64Recipe = Join-Path (Join-Path $kit 'recipes') 'rocky9-systemd.aarch64.json'
+$mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'rocky9.x86_64.json'
+$mirrorArm64File = Join-Path (Join-Path $kit 'mirrors') 'rocky9.aarch64.json'
 $onWindows = ([IO.Path]::DirectorySeparatorChar -eq '\')
 $tempRoot = if ($env:ROCKY9_TOOLCHAIN_TEST_TMPDIR) {
     $env:ROCKY9_TOOLCHAIN_TEST_TMPDIR
@@ -103,12 +105,14 @@ function Invoke-TestCase([string]$Title, [scriptblock]$Body) {
 }
 
 $expectedRecipe = [IO.File]::ReadAllBytes($rocky9Recipe)
+$expectedArm64Recipe = [IO.File]::ReadAllBytes($rocky9Arm64Recipe)
 $expectedMirror = [IO.File]::ReadAllBytes($mirrorFile)
+$expectedArm64Mirror = [IO.File]::ReadAllBytes($mirrorArm64File)
 
 Invoke-TestCase 'Default install writes exact recipe and mirror files and separate commands' {
     param($work)
     $localAppData = Join-Path $work 'LocalAppData'
-    $r = Invoke-BuildScript $buildScript '' @{ LOCALAPPDATA = $localAppData }
+    $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     $outDir = Join-Path $localAppData 'rocky9-systemd-toolchain'
     $recipeOut = Join-Path $outDir 'rocky9-systemd-1.0.0.json'
@@ -125,10 +129,36 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     Confirm-Condition ($r.Stdout.Contains('.sandbox-mirrors.json')) 'missing non-default activation note'
 }
 
+Invoke-TestCase 'aarch64 and arm64 install exact aarch64 recipe and mirror profile' {
+    param($work)
+    foreach ($requested in @('aarch64', 'arm64')) {
+        $outDir = Join-Path $work ('out-' + $requested)
+        $r = Invoke-BuildScript $buildScript ('-Arch ' + $requested + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
+        Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ' for ' + $requested + ': ' + $r.Stderr)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-systemd-1.0.0.json'))) $expectedArm64Recipe ('aarch64 recipe bytes differ for ' + $requested)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-mirror-9-aarch64-1.json'))) $expectedArm64Mirror ('aarch64 mirror bytes differ for ' + $requested)
+        Confirm-Condition ($r.Stdout.Contains('(aarch64;')) ('missing aarch64 in stdout: ' + $r.Stdout)
+        $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
+        Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
+    }
+}
+
+Invoke-TestCase 'Unsupported architectures fail before writing' {
+    param($work)
+    foreach ($badArch in @('riscv64', 'ppc64le')) {
+        $outDir = Join-Path $work ('arch-' + $badArch)
+        $r = Invoke-BuildScript $buildScript ('-Arch ' + $badArch + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
+        Confirm-Condition ($r.Code -ne 0) ('expected failure for ' + $badArch)
+        Confirm-Condition ($r.Stderr.Contains('aarch64')) ('aarch64 not listed: ' + $r.Stderr)
+        Confirm-Condition ($r.Stderr.Contains('x86_64')) ('x86_64 not listed: ' + $r.Stderr)
+        Confirm-Condition (-not (Test-Path -LiteralPath $outDir)) ('created directory on failure for ' + $badArch)
+    }
+}
+
 Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
     param($work)
     $outDir = Join-Path $work "operator's rocky9 dir"
-    $r = Invoke-BuildScript $buildScript ('-RecipeDir ' + (ConvertTo-PsLiteral $outDir))
+    $r = Invoke-BuildScript $buildScript ('-Arch amd64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rocky9-systemd-1.0.0.json') -PathType Leaf) 'recipe missing'
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rocky9-mirror-9-x86_64-1.json') -PathType Leaf) 'mirror missing'
@@ -142,7 +172,7 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
     foreach ($name in @('rocky9-systemd-1.0.0.json', 'rocky9-mirror-9-x86_64-1.json')) {
         [IO.File]::WriteAllText((Join-Path $outDir $name), '{"stale": true}')
     }
-    $r = Invoke-BuildScript $buildScript ('-RecipeDir ' + (ConvertTo-PsLiteral $outDir))
+    $r = Invoke-BuildScript $buildScript ('-Arch x64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-systemd-1.0.0.json'))) $expectedRecipe 'recipe stale'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-mirror-9-x86_64-1.json'))) $expectedMirror 'mirror stale'
@@ -152,7 +182,7 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
 
 Invoke-TestCase 'Inside-kit -RecipeDir is refused before writing' {
     foreach ($bad in @($kit, (Join-Path $kit 'nested-out'))) {
-        $r = Invoke-BuildScript $buildScript ('-RecipeDir ' + (ConvertTo-PsLiteral $bad))
+        $r = Invoke-BuildScript $buildScript ('-Arch x86_64 -RecipeDir ' + (ConvertTo-PsLiteral $bad))
         Confirm-Condition ($r.Code -ne 0) ('expected refusal for ' + $bad)
         Confirm-Condition ($r.Stderr.Contains('inside the kit')) ('missing reason: ' + $r.Stderr)
     }
@@ -160,7 +190,7 @@ Invoke-TestCase 'Inside-kit -RecipeDir is refused before writing' {
 
 if ($onWindows) {
     Invoke-TestCase 'UNC -RecipeDir is refused on Windows' {
-        $r = Invoke-BuildScript $buildScript "-RecipeDir '\\server\share\rocky9-recipes'"
+        $r = Invoke-BuildScript $buildScript "-Arch x86_64 -RecipeDir '\\server\share\rocky9-recipes'"
         Confirm-Condition ($r.Code -ne 0) 'expected refusal for UNC path'
         Confirm-Condition ($r.Stderr.Contains('drive letter')) ('missing drive-letter diagnostic: ' + $r.Stderr)
     }
@@ -170,15 +200,19 @@ Invoke-TestCase 'Kit cloned directly under home parent uses tests directory for 
     param($work)
     $fakeHome = Join-Path $work 'home'
     $kitCopy = Join-Path $fakeHome 'rocky9-systemd-toolchain'
+    $recipesCopy = Join-Path $kitCopy 'recipes'
     $mirrorsCopy = Join-Path $kitCopy 'mirrors'
     $testsCopy = Join-Path $kitCopy 'tests'
+    [void][IO.Directory]::CreateDirectory($recipesCopy)
     [void][IO.Directory]::CreateDirectory($mirrorsCopy)
     [void][IO.Directory]::CreateDirectory($testsCopy)
     Copy-Item -LiteralPath $buildScript -Destination (Join-Path $kitCopy 'build.ps1')
-    Copy-Item -LiteralPath $rocky9Recipe -Destination (Join-Path $kitCopy 'rocky9-systemd.json')
-    Copy-Item -LiteralPath $mirrorFile -Destination (Join-Path $mirrorsCopy 'rocky9.json')
+    Copy-Item -LiteralPath $rocky9Recipe -Destination (Join-Path $recipesCopy 'rocky9-systemd.x86_64.json')
+    Copy-Item -LiteralPath $rocky9Arm64Recipe -Destination (Join-Path $recipesCopy 'rocky9-systemd.aarch64.json')
+    Copy-Item -LiteralPath $mirrorFile -Destination (Join-Path $mirrorsCopy 'rocky9.x86_64.json')
+    Copy-Item -LiteralPath $mirrorArm64File -Destination (Join-Path $mirrorsCopy 'rocky9.aarch64.json')
     $localAppData = Join-Path (Join-Path $fakeHome 'AppData') 'Local'
-    $r = Invoke-BuildScript (Join-Path $kitCopy 'build.ps1') '' @{ LOCALAPPDATA = $localAppData }
+    $r = Invoke-BuildScript (Join-Path $kitCopy 'build.ps1') '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     $expectedLoc = "Set-Location -LiteralPath '" + $testsCopy.Replace("'", "''") + "'"
     Confirm-Condition ($r.Stdout.Contains($expectedLoc)) ('expected tests register dir: ' + $r.Stdout)
@@ -187,7 +221,7 @@ Invoke-TestCase 'Kit cloned directly under home parent uses tests directory for 
 Invoke-TestCase 'Custom -MirrorName, -MirrorDefault, and -NoRegisterHint preserve all 3 RPM upstreams with LF UTF-8 no BOM' {
     param($work)
     $outDir = Join-Path $work 'custom-mirror'
-    $argsExpr = '-RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
+    $argsExpr = '-Arch x86_64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
         " -MirrorName 'corporate-rocky9' -MirrorDefault -NoRegisterHint"
     $r = Invoke-BuildScript $buildScript $argsExpr
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
@@ -206,7 +240,7 @@ Invoke-TestCase 'Custom -MirrorName, -MirrorDefault, and -NoRegisterHint preserv
     Confirm-Condition (-not $r.Stdout.Contains('--container-toolchain add')) 'toolchain hint not suppressed'
     Confirm-Condition (-not $r.Stdout.Contains('--container-mirror add')) 'mirror hint not suppressed'
 
-    $rHint = Invoke-BuildScript $buildScript ('-RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
+    $rHint = Invoke-BuildScript $buildScript ('-Arch x86_64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
         " -MirrorName 'corporate-rocky9' -MirrorDefault")
     Confirm-Condition ($rHint.Code -eq 0) ('exit ' + $rHint.Code + ': ' + $rHint.Stderr)
     Confirm-Condition ($rHint.Stdout.Contains("sandbox-container --container-mirror verify 'corporate-rocky9'")) 'missing custom verify hint'
@@ -217,7 +251,7 @@ Invoke-TestCase 'Invalid -MirrorName is rejected before writing' {
     param($work)
     foreach ($bad in @('BadName', '', '../escape', 'my rocky9')) {
         $outDir = Join-Path $work ('bad-' + [Guid]::NewGuid().ToString('N'))
-        $r = Invoke-BuildScript $buildScript ('-RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
+        $r = Invoke-BuildScript $buildScript ('-Arch x86_64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
             ' -MirrorName ' + (ConvertTo-PsLiteral $bad))
         Confirm-Condition ($r.Code -ne 0) ('expected rejection for ' + $bad)
         Confirm-Condition (-not (Test-Path -LiteralPath $outDir)) ('wrote dir on failure for ' + $bad)
