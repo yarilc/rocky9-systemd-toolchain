@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "rocky9",
+  "revision": "9-aarch64-1",
+  "default": false,
+  "upstreams": [
+    {
+      "id": "baseos",
+      "ecosystem": "rpm",
+      "base_url": "https://dl.rockylinux.org/pub/rocky/9/BaseOS/aarch64/os/"
+    },
+    {
+      "id": "appstream",
+      "ecosystem": "rpm",
+      "base_url": "https://dl.rockylinux.org/pub/rocky/9/AppStream/aarch64/os/"
+    },
+    {
+      "id": "extras",
+      "ecosystem": "rpm",
+      "base_url": "https://dl.rockylinux.org/pub/rocky/9/extras/aarch64/os/"
+    }
+  ]
+}

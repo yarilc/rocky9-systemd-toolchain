@@ -39,9 +39,19 @@ command -v python3 >/dev/null || fail 'python3 is required.'
 command -v podman >/dev/null || fail 'podman is required; run this test inside a sandbox session with a container engine.'
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+arch_raw=$(uname -m)
+case "$arch_raw" in
+    x86_64|amd64) arch='x86_64' ;;
+    aarch64|arm64) arch='aarch64' ;;
+    *) arch='x86_64' ;;
+esac
+recipe=$project_root/recipes/rocky9-systemd.$arch.json
+[[ -f "$recipe" ]] || recipe=$project_root/recipes/rocky9-systemd.x86_64.json
+[[ -f "$recipe" ]] || fail "Could not find a rocky9-systemd recipe under $project_root/recipes."
+
 image=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["images"][0])' \
-    "$project_root/rocky9-systemd.json") \
-    || fail 'Could not read the image reference from rocky9-systemd.json.'
+    "$recipe") \
+    || fail "Could not read the image reference from $recipe."
 
 rootless=$(timeout 15 podman info --format '{{.Host.Security.Rootless}}') \
     || fail 'Could not query the session Podman engine.'

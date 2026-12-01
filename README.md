@@ -4,8 +4,17 @@ A Rocky Linux 9 init image for end-to-end tests that manage systemd services in 
 
 ## What this kit provides
 
-- `rocky9-systemd.json`: schema 2 image-only toolchain recipe (`version: "1.0.0"`, `default: false`, `registries: ["rocky9"]`) pinning `docker.io/rockylinux/rockylinux:9-ubi-init` by OCI digest.
-- `mirrors/rocky9.json`: schema 1 public dependency mirror profile (`name: "rocky9"`, `revision: "9-x86_64-1"`, `default: false`) covering Rocky Linux 9 `x86_64` `baseos`, `appstream`, and `extras` on `https://dl.rockylinux.org/pub/rocky/9/`, with no LAN exceptions or credentials.
+- `recipes/rocky9-systemd.x86_64.json` and `recipes/rocky9-systemd.aarch64.json`: schema 2 image-only toolchain recipes (`version: "1.0.0"`, `default: false`, `registries: ["rocky9"]`) pinning `docker.io/rockylinux/rockylinux:9-ubi-init` by architecture-specific OCI digest.
+- `mirrors/rocky9.x86_64.json` (`revision: "9-x86_64-1"`) and `mirrors/rocky9.aarch64.json` (`revision: "9-aarch64-1"`): schema 1 public dependency mirror profiles (`name: "rocky9"`, `default: false`) covering Rocky Linux 9 `baseos`, `appstream`, and `extras` on `https://dl.rockylinux.org/pub/rocky/9/`, with no LAN exceptions or credentials.
+
+## Architecture status
+
+| Target Linux architecture | Recipe | Mirror profile | Status |
+| --- | --- | --- | --- |
+| `x86_64` (`amd64`) | `recipes/rocky9-systemd.x86_64.json` | `mirrors/rocky9.x86_64.json` | Reviewed and pinned (`1.0.0`, `9-x86_64-1`) |
+| `aarch64` (`arm64`) | `recipes/rocky9-systemd.aarch64.json` | `mirrors/rocky9.aarch64.json` | Reviewed and pinned (`1.0.0`, `9-aarch64-1`) |
+
+`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. Unsupported architectures fail cleanly before writing anything and list the available architectures.
 
 ## Operators
 
@@ -13,8 +22,9 @@ Every sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container
 `opencode-container`, `pi-container`, or `antigravity-container`) shares one
 host toolchain library and one host dependency mirror library. `build.sh`
 (Linux, standalone WSL2, and macOS) and `build.ps1` (Windows PowerShell 5.1 and
-PowerShell 7) install both `rocky9-systemd-1.0.0.json` and
-`rocky9-mirror-9-x86_64-1.json` in your configuration directory, outside every
+PowerShell 7) install the architecture-matched `rocky9-systemd-1.0.0.json` and
+`rocky9-mirror-9-<arch>-1.json` (`rocky9-mirror-9-x86_64-1.json` or
+`rocky9-mirror-9-aarch64-1.json`) in your configuration directory, outside every
 session-writable workspace: the wrappers refuse recipe and mirror files inside
 a session's writable mounts. Nothing is built: the recipe pins the Rocky Linux 9
 init image by digest, and registration pulls it. The scripts never mutate
@@ -31,11 +41,12 @@ your home directory.
 
 ### Linux and WSL
 
-Use this workflow on a native Linux host or inside a standalone WSL2 Linux
-distribution (for example Ubuntu in WSL2) that runs its own rootless Podman
-engine and Linux sandbox wrapper. `build.sh` also runs on macOS. If you run the
-sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine
-instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+Use this workflow on a native Linux host (`x86_64` or `aarch64`) or inside a
+standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its
+own rootless Podman engine and Linux sandbox wrapper. On Apple Silicon macOS
+with Podman Desktop, follow [macOS (Apple Silicon Podman Machine)](#macos-apple-silicon-podman-machine).
+If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed
+Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
 
 Prerequisites:
 - rootless Podman running as your own non-root user:
@@ -71,8 +82,9 @@ cd ~/kits/rocky9-systemd-toolchain
 
 `build.sh` creates `${XDG_CONFIG_HOME:-~/.config}/rocky9-systemd-toolchain`
 with mode `0700` (override with `--recipe-dir DIR` outside the kit) and writes
-both `rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-x86_64-1.json`
+both `rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-<arch>-1.json`
 atomically. Useful options:
+- `--arch x86_64|aarch64`: override architecture auto-detection (`amd64`/`x64` and `arm64` are normalized);
 - `--recipe-dir DIR`: install into a private directory outside the kit;
 - `--mirror-name NAME`: install the mirror profile under a custom name (default `rocky9`);
 - `--mirror-default`: set `"default": true` on the installed mirror profile (default `false`);
@@ -143,10 +155,11 @@ cd C:\Kits\rocky9-systemd-toolchain
 ```
 
 `build.ps1` writes both `rocky9-systemd-1.0.0.json` and
-`rocky9-mirror-9-x86_64-1.json` (LF, UTF-8 without BOM) atomically under
+`rocky9-mirror-9-<arch>-1.json` (LF, UTF-8 without BOM) atomically under
 `%LOCALAPPDATA%\rocky9-systemd-toolchain` without using the Podman Machine.
-Supported parameters: `-RecipeDir` (on a drive letter outside the kit),
-`-MirrorName` (default `rocky9`), `-MirrorDefault`, and `-NoRegisterHint`.
+Supported parameters: `-Arch` (`x86_64` or `aarch64`), `-RecipeDir` (on a drive
+letter outside the kit), `-MirrorName` (default `rocky9`), `-MirrorDefault`,
+and `-NoRegisterHint`.
 With the clone above, `.\build.ps1` prints two separate registration blocks
 (run the exact commands printed by `.\build.ps1`):
 
@@ -173,13 +186,61 @@ recreate the Podman Machine, its toolchain and mirror libraries are removed:
 rerun `--container-setup` and then register the recipe and optional mirror
 profile again.
 
+### macOS (Apple Silicon Podman Machine)
+
+Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple
+Silicon (`arm64` / `aarch64`) when running Podman Desktop's Linux Podman
+Machine with a `sandbox-ref-47+` managed sandbox command (`sandbox-ref-48+`
+required for SELinux-enforcing Podman Machine Linux guests).
+
+Prerequisites:
+- a running rootless Podman Machine (`podman machine list`) and a configured
+  macOS sandbox wrapper (`--container-install` / `--container-setup`,
+  `sandbox-ref-48+` recommended) with an engine image that supports nested
+  systemd cgroup delegation;
+- Python 3 on macOS (also required by the sandbox wrapper);
+- keep this checkout and `--recipe-dir` under a host path shared with the
+  Podman Machine (such as `~/kits/rocky9-systemd-toolchain` and the default
+  `~/.config/rocky9-systemd-toolchain`), outside every sandbox workspace;
+- network access to Docker Hub from the Podman Machine during toolchain
+  registration, and to `dl.rockylinux.org` during optional mirror verification
+  (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`
+  and import your CA into the Podman Machine).
+
+From a native macOS terminal:
+
+```bash
+git clone https://github.com/yarilc/rocky9-systemd-toolchain.git ~/kits/rocky9-systemd-toolchain
+cd ~/kits/rocky9-systemd-toolchain
+./build.sh
+```
+
+`build.sh` automatically normalizes `arm64` to `aarch64`, selects
+`recipes/rocky9-systemd.aarch64.json` and `mirrors/rocky9.aarch64.json`, writes
+`rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-aarch64-1.json` under
+`~/.config/rocky9-systemd-toolchain` (mode `0700`), and prints the exact
+commands to run directly from your macOS terminal — no manual
+`podman machine ssh` is required. Run the printed `--container-toolchain add`
+command (and optionally `--container-mirror add` and `verify`) with any
+configured sandbox wrapper (`sandbox-container`, `claude-container`,
+`codex-container`, etc.), never from `~`.
+
+If you recreate the Podman Machine, its toolchain and mirror libraries are
+removed: rerun `--container-install` / `--container-setup`, then register
+`rocky9-systemd` and (optionally) `rocky9` again.
+
 ## Image reference
 
-Use the exact image reference listed under `rocky9-systemd` in `/toolchains/toolchains.md`.
+Use the exact image reference listed under `rocky9-systemd` in `/toolchains/toolchains.md`:
 
-```text
-docker.io/rockylinux/rockylinux:9-ubi-init@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086
-```
+- `x86_64`:
+  ```text
+  docker.io/rockylinux/rockylinux:9-ubi-init@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086
+  ```
+- `aarch64`:
+  ```text
+  docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052
+  ```
 
 ## Verify systemd in the session (offline)
 

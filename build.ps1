@@ -6,13 +6,17 @@ Operators: Windows (Podman Machine)).
 
 .DESCRIPTION
 Nothing is built: the recipe pins the Rocky Linux 9 init image by digest, and
---container-toolchain add pulls it. The script copies the kit's
-rocky9-systemd.json and mirrors\rocky9.json to the output directory; it needs
-neither podman.exe nor a running Podman machine. The sandbox reaches Windows
-files through drive letters only (C:\ is /mnt/c), so the kit and output
-directory must be on a local drive letter. The script never changes the sandbox
-toolchain or mirror libraries: it prints separate commands to register
+--container-toolchain add pulls it. The script copies the architecture-matched
+recipes\rocky9-systemd.<arch>.json and mirrors\rocky9.<arch>.json to the output
+directory; it needs neither podman.exe nor a running Podman machine. The sandbox
+reaches Windows files through drive letters only (C:\ is /mnt/c), so the kit and
+output directory must be on a local drive letter. The script never changes the
+sandbox toolchain or mirror libraries: it prints separate commands to register
 rocky9-systemd and optionally the Rocky Linux 9 RPM mirror profile.
+
+.PARAMETER Arch
+Target Linux architecture: x86_64 or aarch64 (default: host architecture;
+amd64/x64 and arm64 are normalized).
 
 .PARAMETER RecipeDir
 Where to write the recipe and mirror profile
@@ -29,6 +33,7 @@ Omit installed paths and registration commands from the output.
 #>
 [CmdletBinding()]
 param(
+    [string]$Arch = '',
     [string]$RecipeDir = '',
     [AllowEmptyString()][string]$MirrorName = 'rocky9',
     [switch]$MirrorDefault,
@@ -75,6 +80,32 @@ function Get-RecipeField($Recipe, [string]$Field) {
     $property = $Recipe.PSObject.Properties[$Field]
     if ($null -eq $property) { return $null }
     return $property.Value
+}
+
+function Resolve-Architecture([string]$Requested) {
+    $raw = $Requested
+    if (-not $raw) {
+        try {
+            $raw = [string][Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+        } catch {
+            $raw = ''
+        }
+        if (-not $raw) {
+            if ($env:PROCESSOR_ARCHITEW6432) {
+                $raw = $env:PROCESSOR_ARCHITEW6432
+            } elseif ($env:PROCESSOR_ARCHITECTURE) {
+                $raw = $env:PROCESSOR_ARCHITECTURE
+            }
+        }
+    }
+    switch ($raw.ToLowerInvariant()) {
+        'x86_64' { return 'x86_64' }
+        'amd64' { return 'x86_64' }
+        'x64' { return 'x86_64' }
+        'aarch64' { return 'aarch64' }
+        'arm64' { return 'aarch64' }
+        default { return '' }
+    }
 }
 
 function ConvertTo-JsonString([string]$Value) {
@@ -178,8 +209,39 @@ if (-not (Test-SandboxPath $RecipeDir)) {
         'files only through drive letters, so choose a directory on a local drive (-RecipeDir)')
 }
 
+# Find architectures that have both a reviewed recipe and a reviewed mirror profile.
+$recipesDir = Join-Path $kit 'recipes'
+$mirrorsDir = Join-Path $kit 'mirrors'
+if (-not (Test-Path -LiteralPath $recipesDir -PathType Container)) {
+    Exit-Build ('no reviewed recipes directory found under ' + $recipesDir)
+}
+if (-not (Test-Path -LiteralPath $mirrorsDir -PathType Container)) {
+    Exit-Build ('no reviewed mirrors directory found under ' + $mirrorsDir)
+}
+$recipeArches = @(
+    Get-ChildItem -LiteralPath $recipesDir -Filter ($Tool + '.*.json') -File |
+    ForEach-Object { $_.Name.Substring($Tool.Length + 1, $_.Name.Length - $Tool.Length - 6) }
+)
+$mirrorArches = @(
+    Get-ChildItem -LiteralPath $mirrorsDir -Filter ($DefaultMirrorName + '.*.json') -File |
+    ForEach-Object { $_.Name.Substring($DefaultMirrorName.Length + 1, $_.Name.Length - $DefaultMirrorName.Length - 6) }
+)
+$availableArches = @($recipeArches | Where-Object { $mirrorArches -contains $_ } | Sort-Object -Unique)
+if ($availableArches.Count -eq 0) {
+    Exit-Build ('no reviewed ' + $Tool + ' recipe and ' + $DefaultMirrorName + ' mirror pair found under ' + $recipesDir + ' and ' + $mirrorsDir)
+}
+
+$selectedArch = Resolve-Architecture $Arch
+if (-not $selectedArch) {
+    Exit-Build ("unsupported architecture '" + $Arch + "'; use one of: " + ($availableArches -join ', '))
+}
+if ($availableArches -notcontains $selectedArch) {
+    Exit-Build ('no reviewed Rocky Linux 9 recipe and mirror pair for architecture ' + $selectedArch +
+        '; available: ' + ($availableArches -join ', ') + ' (see README.md)')
+}
+
 # Load and validate the recipe before touching the filesystem.
-$sourceRecipe = Join-Path $kit ($Tool + '.json')
+$sourceRecipe = Join-Path $recipesDir ($Tool + '.' + $selectedArch + '.json')
 if (-not (Test-Path -LiteralPath $sourceRecipe -PathType Leaf)) {
     Exit-Build ('cannot read the kit''s recipe ' + $sourceRecipe)
 }
@@ -204,7 +266,7 @@ if (-not $MirrorName -or ($MirrorName -cnotmatch '^[a-z0-9][a-z0-9._-]{0,63}\z')
     Exit-Build ("invalid -MirrorName '" + $MirrorName + "': must match [a-z0-9][a-z0-9._-]{0,63}")
 }
 
-$sourceMirror = Join-Path (Join-Path $kit 'mirrors') ($DefaultMirrorName + '.json')
+$sourceMirror = Join-Path $mirrorsDir ($DefaultMirrorName + '.' + $selectedArch + '.json')
 if (-not (Test-Path -LiteralPath $sourceMirror -PathType Leaf)) {
     Exit-Build ('cannot read the kit''s mirror profile ' + $sourceMirror)
 }
@@ -284,7 +346,7 @@ $installedRecipe = Write-AtomicFile $RecipeDir $recipeFileName $recipeBytes
 $mirrorProfile = Write-AtomicFile $RecipeDir $mirrorFileName $mirrorBytes
 
 Write-Output ''
-Write-Output ('Installed the ' + $Tool + ' ' + $recipeVersion + ' recipe (nothing to build: it pins the image by digest)')
+Write-Output ('Installed the ' + $Tool + ' ' + $recipeVersion + ' recipe (' + $selectedArch + '; nothing to build: it pins the image by digest)')
 Write-Output ('and the ' + $MirrorName + ' Rocky Linux 9 RPM mirror profile.')
 
 if (-not $NoRegisterHint.IsPresent) {

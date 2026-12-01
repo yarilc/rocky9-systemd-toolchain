@@ -21,15 +21,25 @@ cleanup() {
 }
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-image=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["images"][0])' "$project_root/rocky9-systemd.json") \
-    || fail "Could not read the image reference from rocky9-systemd.json."
+arch_raw=$(uname -m)
+case "$arch_raw" in
+    x86_64|amd64) arch='x86_64' ;;
+    aarch64|arm64) arch='aarch64' ;;
+    *) arch='x86_64' ;;
+esac
+recipe=$project_root/recipes/rocky9-systemd.$arch.json
+[[ -f "$recipe" ]] || recipe=$project_root/recipes/rocky9-systemd.x86_64.json
+[[ -f "$recipe" ]] || fail "Could not find a rocky9-systemd recipe under $project_root/recipes."
+
+image=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["images"][0])' "$recipe") \
+    || fail "Could not read the image reference from $recipe."
 
 rootless=$(timeout 15 podman info --format '{{.Host.Security.Rootless}}') \
     || fail "Could not query the session Podman engine."
 [[ "$rootless" == true ]] || fail "Run this test in a sandbox session with a rootless Podman engine."
 
 if ! timeout 15 podman image exists "$image"; then
-    fail "Image $image is unavailable in this session. Register rocky9-systemd.json with --container-toolchain add on the host (see README.md)."
+    fail "Image $image is unavailable in this session. Register rocky9-systemd-1.0.0.json with --container-toolchain add on the host (see README.md)."
 fi
 
 read -r token < /proc/sys/kernel/random/uuid

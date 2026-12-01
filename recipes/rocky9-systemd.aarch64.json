@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "name": "rocky9-systemd",
+  "version": "1.0.0",
+  "default": false,
+  "images": [
+    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052"
+  ],
+  "registries": [
+    "rocky9"
+  ],
+  "check": [
+    "podman",
+    "run",
+    "--rm",
+    "--network=none",
+    "--pull=never",
+    "--entrypoint",
+    "/bin/sh",
+    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052",
+    "-ec",
+    ". /etc/os-release; test \"$ID\" = rocky; test \"${VERSION_ID%%.*}\" = 9; test -x /sbin/init; systemctl --version"
+  ],
+  "notes": [
+    "Rocky Linux 9 init image for end-to-end tests of systemd services.",
+    "Start the pinned image with podman run --detach --systemd=always --network=none --pull=never --entrypoint /sbin/init IMAGE, using the reference listed below.",
+    "In mirror or provider mode, enable Rocky Linux 9 DNF downloads with --container-mirror add <file> (for example rocky9-mirror-9-aarch64-1.json from rocky9-systemd-toolchain) and select it via default or .sandbox-mirrors.json."
+  ]
+}

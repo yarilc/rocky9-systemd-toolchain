@@ -14,11 +14,17 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_SH = ROOT / 'build.sh'
-ROCKY9_RECIPE = ROOT / 'rocky9-systemd.json'
-MIRROR_PROFILE = ROOT / 'mirrors/rocky9.json'
+ROCKY9_RECIPE = ROOT / 'recipes/rocky9-systemd.x86_64.json'
+ROCKY9_ARM64_RECIPE = ROOT / 'recipes/rocky9-systemd.aarch64.json'
+MIRROR_PROFILE = ROOT / 'mirrors/rocky9.x86_64.json'
+MIRROR_ARM64_PROFILE = ROOT / 'mirrors/rocky9.aarch64.json'
 PINNED_IMAGE = (
     'docker.io/rockylinux/rockylinux:9-ubi-init'
     '@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086'
+)
+PINNED_ARM64_IMAGE = (
+    'docker.io/rockylinux/rockylinux:9-ubi-init'
+    '@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052'
 )
 EXPECTED_UPSTREAMS = [
     {
@@ -35,6 +41,23 @@ EXPECTED_UPSTREAMS = [
         'id': 'extras',
         'ecosystem': 'rpm',
         'base_url': 'https://dl.rockylinux.org/pub/rocky/9/extras/x86_64/os/',
+    },
+]
+EXPECTED_ARM64_UPSTREAMS = [
+    {
+        'id': 'baseos',
+        'ecosystem': 'rpm',
+        'base_url': 'https://dl.rockylinux.org/pub/rocky/9/BaseOS/aarch64/os/',
+    },
+    {
+        'id': 'appstream',
+        'ecosystem': 'rpm',
+        'base_url': 'https://dl.rockylinux.org/pub/rocky/9/AppStream/aarch64/os/',
+    },
+    {
+        'id': 'extras',
+        'ecosystem': 'rpm',
+        'base_url': 'https://dl.rockylinux.org/pub/rocky/9/extras/aarch64/os/',
     },
 ]
 
@@ -83,37 +106,48 @@ def find_sandbox_container():
 
 
 class RecipeAndMirrorTests(unittest.TestCase):
-    def test_rocky9_recipe_is_pinned_image_only_schema_2_with_registries(self):
-        recipe = json.loads(ROCKY9_RECIPE.read_text(encoding='utf-8'))
-        self.assertEqual(recipe['schema'], 2)
-        self.assertEqual(recipe['name'], 'rocky9-systemd')
-        self.assertEqual(recipe['version'], '1.0.0')
-        self.assertIs(recipe['default'], False)
-        self.assertEqual(recipe['images'], [PINNED_IMAGE])
-        self.assertEqual(recipe['registries'], ['rocky9'])
-        self.assertNotIn('sources', recipe)
-        self.assertIn('--network=none', recipe['check'])
-        self.assertIn('--pull=never', recipe['check'])
-        self.assertIn(PINNED_IMAGE, recipe['check'])
-        self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
-        self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
-        self.assertTrue(any('.sandbox-mirrors.json' in note for note in recipe['notes']))
+    def test_rocky9_recipes_are_pinned_image_only_schema_2_with_registries(self):
+        for path, image, expected_mirror_hint in (
+            (ROCKY9_RECIPE, PINNED_IMAGE, 'rocky9-mirror-9-x86_64-1.json'),
+            (ROCKY9_ARM64_RECIPE, PINNED_ARM64_IMAGE, 'rocky9-mirror-9-aarch64-1.json'),
+        ):
+            with self.subTest(recipe=path.name):
+                recipe = json.loads(path.read_text(encoding='utf-8'))
+                self.assertEqual(recipe['schema'], 2)
+                self.assertEqual(recipe['name'], 'rocky9-systemd')
+                self.assertEqual(recipe['version'], '1.0.0')
+                self.assertIs(recipe['default'], False)
+                self.assertEqual(recipe['images'], [image])
+                self.assertEqual(recipe['registries'], ['rocky9'])
+                self.assertNotIn('sources', recipe)
+                self.assertIn('--network=none', recipe['check'])
+                self.assertIn('--pull=never', recipe['check'])
+                self.assertIn(image, recipe['check'])
+                self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
+                self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+                self.assertTrue(any(expected_mirror_hint in note for note in recipe['notes']))
+                self.assertTrue(any('.sandbox-mirrors.json' in note for note in recipe['notes']))
 
-    def test_rocky9_mirror_profile_is_reviewed_public_schema_1(self):
-        profile = json.loads(MIRROR_PROFILE.read_text(encoding='utf-8'))
-        self.assertEqual(profile, {
-            'schema': 1,
-            'name': 'rocky9',
-            'revision': '9-x86_64-1',
-            'default': False,
-            'upstreams': EXPECTED_UPSTREAMS,
-        })
-        self.assertNotIn('addresses', profile)
+    def test_rocky9_mirror_profiles_are_reviewed_public_schema_1(self):
+        for path, revision, upstreams in (
+            (MIRROR_PROFILE, '9-x86_64-1', EXPECTED_UPSTREAMS),
+            (MIRROR_ARM64_PROFILE, '9-aarch64-1', EXPECTED_ARM64_UPSTREAMS),
+        ):
+            with self.subTest(mirror=path.name):
+                profile = json.loads(path.read_text(encoding='utf-8'))
+                self.assertEqual(profile, {
+                    'schema': 1,
+                    'name': 'rocky9',
+                    'revision': revision,
+                    'default': False,
+                    'upstreams': upstreams,
+                })
+                self.assertNotIn('addresses', profile)
 
     def test_repo_text_files_use_lf_and_no_bom(self):
-        patterns = ('.gitignore', '.gitattributes', 'rocky9-systemd.json', 'build.sh',
-                    'build.ps1', 'README.md', 'mirrors/*.json', 'tests/*.py',
-                    'tests/*.sh', 'tests/*.ps1')
+        patterns = ('.gitignore', '.gitattributes', 'build.sh',
+                    'build.ps1', 'README.md', 'recipes/*.json', 'mirrors/*.json',
+                    'tests/*.py', 'tests/*.sh', 'tests/*.ps1')
         checked = 0
         for pattern in patterns:
             for path in sorted(ROOT.glob(pattern)):
@@ -123,7 +157,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
                 raw = path.read_bytes()
                 self.assertNotIn(b'\r', raw, f'CRLF found in {path.relative_to(ROOT)}')
                 self.assertFalse(raw.startswith(b'\xef\xbb\xbf'), f'UTF-8 BOM found in {path.relative_to(ROOT)}')
-        self.assertGreaterEqual(checked, 6)
+        self.assertGreaterEqual(checked, 8)
 
 
 class BuildShTests(unittest.TestCase):
@@ -162,6 +196,7 @@ class BuildShTests(unittest.TestCase):
     def test_help_exits_zero(self):
         result = self.run_build('--help')
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--arch', result.stdout)
         self.assertIn('--recipe-dir', result.stdout)
         self.assertIn('--mirror-name', result.stdout)
         self.assertIn('--mirror-default', result.stdout)
@@ -171,7 +206,7 @@ class BuildShTests(unittest.TestCase):
         work = self.require_trusted_work()
         home = work / 'home'
         home.mkdir(mode=0o700)
-        result = self.run_build(env=self.base_env(home))
+        result = self.run_build('--arch', 'x86_64', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
 
         out_dir = home / '.config/rocky9-systemd-toolchain'
@@ -192,6 +227,29 @@ class BuildShTests(unittest.TestCase):
         self.assertIn('sandbox-container --container-mirror verify rocky9', result.stdout)
         self.assertIn('.sandbox-mirrors.json', result.stdout)
 
+    def test_aarch64_and_arm64_install_exact_aarch64_recipe_and_mirror(self):
+        work = self.require_trusted_work()
+        for requested in ('aarch64', 'arm64'):
+            with self.subTest(arch=requested):
+                out_dir = work / f'out-{requested}'
+                result = self.run_build('--arch', requested, '--recipe-dir', str(out_dir), env=self.base_env(work))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((out_dir / 'rocky9-systemd-1.0.0.json').read_bytes(), ROCKY9_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'rocky9-mirror-9-aarch64-1.json').read_bytes(), MIRROR_ARM64_PROFILE.read_bytes())
+                self.assertIn('(aarch64;', result.stdout)
+                self.assertEqual(len(list(out_dir.iterdir())), 2)
+
+    def test_unsupported_architecture_fails_without_writing(self):
+        work = self.require_trusted_work()
+        out_dir = work / 'arch-out'
+        for bad_arch in ('riscv64', 'ppc64le'):
+            with self.subTest(arch=bad_arch):
+                result = self.run_build('--arch', bad_arch, '--recipe-dir', str(out_dir), env=self.base_env(work))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('aarch64', result.stderr)
+                self.assertIn('x86_64', result.stderr)
+                self.assertFalse(out_dir.exists())
+
     def test_xdg_config_home_and_special_chars_quoting(self):
         work = self.require_trusted_work()
         home = work / 'home'
@@ -200,13 +258,13 @@ class BuildShTests(unittest.TestCase):
         xdg.mkdir(mode=0o700)
         env = self.base_env(home)
         env['XDG_CONFIG_HOME'] = str(xdg)
-        result = self.run_build(env=env)
+        result = self.run_build('--arch', 'amd64', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((xdg / 'rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json').is_file())
         self.assertTrue((xdg / 'rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json').is_file())
 
         spaced = work / "operator's rocky9 dir"
-        result = self.run_build('--recipe-dir', str(spaced), env=env)
+        result = self.run_build('--arch', 'x64', '--recipe-dir', str(spaced), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("operator'\"'\"'s rocky9 dir/rocky9-systemd-1.0.0.json", result.stdout)
         self.assertIn("operator'\"'\"'s rocky9 dir/rocky9-mirror-9-x86_64-1.json", result.stdout)
@@ -217,7 +275,7 @@ class BuildShTests(unittest.TestCase):
         out_dir.mkdir(mode=0o700)
         for name in ('rocky9-systemd-1.0.0.json', 'rocky9-mirror-9-x86_64-1.json'):
             (out_dir / name).write_text('{"stale": true}\n', encoding='utf-8')
-        result = self.run_build('--recipe-dir', str(out_dir), env=self.base_env(work))
+        result = self.run_build('--arch', 'x86_64', '--recipe-dir', str(out_dir), env=self.base_env(work))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((out_dir / 'rocky9-systemd-1.0.0.json').read_bytes(), ROCKY9_RECIPE.read_bytes())
         self.assertEqual((out_dir / 'rocky9-mirror-9-x86_64-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
@@ -281,12 +339,15 @@ class BuildShTests(unittest.TestCase):
         home = work / 'home'
         home.mkdir(mode=0o700)
         kit_copy = home / 'rocky9-systemd-toolchain'
+        (kit_copy / 'recipes').mkdir(parents=True)
         (kit_copy / 'mirrors').mkdir(parents=True)
         (kit_copy / 'tests').mkdir(parents=True)
         shutil.copy2(BUILD_SH, kit_copy / 'build.sh')
-        shutil.copy2(ROCKY9_RECIPE, kit_copy / 'rocky9-systemd.json')
-        shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/rocky9.json')
-        result = self.run_build(script=kit_copy / 'build.sh', env=self.base_env(home))
+        shutil.copy2(ROCKY9_RECIPE, kit_copy / 'recipes/rocky9-systemd.x86_64.json')
+        shutil.copy2(ROCKY9_ARM64_RECIPE, kit_copy / 'recipes/rocky9-systemd.aarch64.json')
+        shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/rocky9.x86_64.json')
+        shutil.copy2(MIRROR_ARM64_PROFILE, kit_copy / 'mirrors/rocky9.aarch64.json')
+        result = self.run_build('--arch', 'x86_64', script=kit_copy / 'build.sh', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         expected_cd = f'cd {kit_copy / "tests"} && '
         self.assertIn(expected_cd + 'sandbox-container --container-toolchain add', result.stdout)
@@ -296,6 +357,7 @@ class BuildShTests(unittest.TestCase):
         work = self.require_trusted_work()
         out_dir = work / 'custom-mirror'
         result = self.run_build(
+            '--arch', 'x86_64',
             '--recipe-dir', str(out_dir),
             '--mirror-name', 'corporate-rocky9',
             '--mirror-default',
@@ -319,6 +381,7 @@ class BuildShTests(unittest.TestCase):
         self.assertNotIn('--container-mirror add', result.stdout)
 
         with_hint = self.run_build(
+            '--arch', 'x86_64',
             '--recipe-dir', str(out_dir),
             '--mirror-name', 'corporate-rocky9',
             '--mirror-default',
@@ -327,6 +390,25 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(with_hint.returncode, 0, with_hint.stderr)
         self.assertIn('sandbox-container --container-mirror verify corporate-rocky9', with_hint.stdout)
         self.assertNotIn('.sandbox-mirrors.json', with_hint.stdout)
+
+        arm_dir = work / 'custom-mirror-arm64'
+        arm_custom = self.run_build(
+            '--arch', 'aarch64',
+            '--recipe-dir', str(arm_dir),
+            '--mirror-name', 'corporate-rocky9',
+            '--mirror-default',
+            '--no-register-hint',
+            env=self.base_env(work),
+        )
+        self.assertEqual(arm_custom.returncode, 0, arm_custom.stderr)
+        arm_data = json.loads((arm_dir / 'corporate-rocky9-mirror-9-aarch64-1.json').read_text(encoding='utf-8'))
+        self.assertEqual(arm_data, {
+            'schema': 1,
+            'name': 'corporate-rocky9',
+            'revision': '9-aarch64-1',
+            'default': True,
+            'upstreams': EXPECTED_ARM64_UPSTREAMS,
+        })
 
     def test_rejects_invalid_mirror_name_without_writing(self):
         work = self.require_trusted_work()
@@ -366,11 +448,14 @@ class SandboxCrossValidationTests(unittest.TestCase):
             xdg_data.mkdir(mode=0o700)
 
             kit_copy = home / 'rocky9-systemd-toolchain'
+            (kit_copy / 'recipes').mkdir(parents=True)
             (kit_copy / 'mirrors').mkdir(parents=True)
             (kit_copy / 'tests').mkdir(parents=True)
             shutil.copy2(BUILD_SH, kit_copy / 'build.sh')
-            shutil.copy2(ROCKY9_RECIPE, kit_copy / 'rocky9-systemd.json')
-            shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/rocky9.json')
+            shutil.copy2(ROCKY9_RECIPE, kit_copy / 'recipes/rocky9-systemd.x86_64.json')
+            shutil.copy2(ROCKY9_ARM64_RECIPE, kit_copy / 'recipes/rocky9-systemd.aarch64.json')
+            shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/rocky9.x86_64.json')
+            shutil.copy2(MIRROR_ARM64_PROFILE, kit_copy / 'mirrors/rocky9.aarch64.json')
 
             env = {
                 'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
@@ -378,7 +463,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
                 'XDG_DATA_HOME': str(xdg_data),
             }
             res = subprocess.run(
-                ['bash', str(kit_copy / 'build.sh')],
+                ['bash', str(kit_copy / 'build.sh'), '--arch', 'x86_64'],
                 cwd=str(kit_copy),
                 env=env,
                 capture_output=True,
@@ -387,8 +472,21 @@ class SandboxCrossValidationTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
 
+            arm_out_dir = home / '.config/rocky9-systemd-toolchain-aarch64'
+            arm_res = subprocess.run(
+                ['bash', str(kit_copy / 'build.sh'), '--arch', 'aarch64',
+                 '--recipe-dir', str(arm_out_dir), '--mirror-name', 'rocky9-arm64',
+                 '--no-register-hint'],
+                cwd=str(kit_copy),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(arm_res.returncode, 0, arm_res.stderr)
+
             custom_res = subprocess.run(
-                ['bash', str(kit_copy / 'build.sh'),
+                ['bash', str(kit_copy / 'build.sh'), '--arch', 'x86_64',
                  '--mirror-name', 'corporate-rocky9', '--mirror-default', '--no-register-hint'],
                 cwd=str(kit_copy),
                 env=env,
@@ -400,7 +498,9 @@ class SandboxCrossValidationTests(unittest.TestCase):
 
             out_dir = home / '.config/rocky9-systemd-toolchain'
             recipe_out = out_dir / 'rocky9-systemd-1.0.0.json'
+            arm_recipe_out = arm_out_dir / 'rocky9-systemd-1.0.0.json'
             mirror_out = out_dir / 'rocky9-mirror-9-x86_64-1.json'
+            arm_mirror_out = arm_out_dir / 'rocky9-arm64-mirror-9-aarch64-1.json'
             custom_mirror_out = out_dir / 'corporate-rocky9-mirror-9-x86_64-1.json'
 
             ws_default = work / 'ws-default'
@@ -415,11 +515,13 @@ from pathlib import Path
 
 sandbox = Path(sys.argv[1])
 recipe_path = Path(sys.argv[2])
-mirror_path = Path(sys.argv[3])
-custom_mirror_path = Path(sys.argv[4])
-ws_default = Path(sys.argv[5])
-ws_selected = Path(sys.argv[6])
-client_dir = Path(sys.argv[7])
+arm_recipe_path = Path(sys.argv[3])
+mirror_path = Path(sys.argv[4])
+arm_mirror_path = Path(sys.argv[5])
+custom_mirror_path = Path(sys.argv[6])
+ws_default = Path(sys.argv[7])
+ws_selected = Path(sys.argv[8])
+client_dir = Path(sys.argv[9])
 
 sys.path.insert(0, str(sandbox / 'setup'))
 sys.path.insert(0, str(sandbox / 'network'))
@@ -428,22 +530,31 @@ import toolchains
 import mirrors
 import mirror_settings
 
-toolchains.check_recipe_location(recipe_path, os.environ)
-recipe = toolchains.load_recipe(recipe_path)
-assert recipe['name'] == 'rocky9-systemd'
-assert recipe['version'] == '1.0.0'
-assert recipe['default'] is False
-assert recipe['registries'] == ['rocky9']
+for path, digest_prefix in (
+    (recipe_path, 'sha256:99cbe0f1'),
+    (arm_recipe_path, 'sha256:6e04b867'),
+):
+    toolchains.check_recipe_location(path, os.environ)
+    recipe = toolchains.load_recipe(path)
+    assert recipe['name'] == 'rocky9-systemd'
+    assert recipe['version'] == '1.0.0'
+    assert recipe['default'] is False
+    assert recipe['registries'] == ['rocky9']
+    assert digest_prefix in recipe['images'][0]['image']
 
 assert mirrors.main(['add', str(mirror_path)], env=os.environ) == 0
+assert mirrors.main(['add', str(arm_mirror_path)], env=os.environ) == 0
 assert mirrors.main(['add', str(custom_mirror_path)], env=os.environ) == 0
 
 lib = mirrors.library_path(os.environ)
 installed = mirrors.installed_profiles(lib)
-assert set(installed) == {'rocky9', 'corporate-rocky9'}, installed
+assert set(installed) == {'rocky9', 'rocky9-arm64', 'corporate-rocky9'}, installed
 assert installed['rocky9']['default'] is False
+assert installed['rocky9-arm64']['default'] is False
+assert installed['rocky9-arm64']['revision'] == '9-aarch64-1'
 assert installed['corporate-rocky9']['default'] is True
 assert [u['id'] for u in installed['rocky9']['upstreams']] == ['baseos', 'appstream', 'extras']
+assert [u['id'] for u in installed['rocky9-arm64']['upstreams']] == ['baseos', 'appstream', 'extras']
 assert [u['id'] for u in installed['corporate-rocky9']['upstreams']] == ['baseos', 'appstream', 'extras']
 
 snap_default = mirrors.selection_snapshot(ws_default, [ws_default], [], os.environ)
@@ -457,9 +568,9 @@ assert rpm_env == {}, rpm_env
 """
             xval = subprocess.run(
                 [sys.executable, '-I', '-c', checker,
-                 str(sandbox_root), str(recipe_out), str(mirror_out),
-                 str(custom_mirror_out), str(ws_default), str(ws_selected),
-                 str(work / 'client')],
+                 str(sandbox_root), str(recipe_out), str(arm_recipe_out),
+                 str(mirror_out), str(arm_mirror_out), str(custom_mirror_out),
+                 str(ws_default), str(ws_selected), str(work / 'client')],
                 cwd=str(kit_copy / 'tests'),
                 env=env,
                 capture_output=True,
@@ -581,6 +692,17 @@ class SmokeScriptTests(unittest.TestCase):
         self.assertIn('install -- jq', calls_custom)
         self.assertIn('rpm -q -- jq', calls_custom)
 
+    def test_smoke_dnf_mirror_selects_aarch64_image_on_arm64(self):
+        port, _ = self.start_mock_mirror({'/mirror/rocky9/baseos/repodata/repomd.xml'})
+        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone_succeeds=False)
+        fake_uname = fake_bin / 'uname'
+        fake_uname.write_text('#!/bin/sh\necho aarch64\n', encoding='utf-8')
+        os.chmod(fake_uname, 0o755)
+        res = self.run_smoke(fake_bin=fake_bin, extra_env={'ROCKY9_MIRROR_BASE': f'http://127.0.0.1:{port}/mirror'})
+        self.assertEqual(res.returncode, 0, res.stderr)
+        calls = log_file.read_text(encoding='utf-8')
+        self.assertIn(f'image exists {PINNED_ARM64_IMAGE}', calls)
+
     def test_smoke_dnf_mirror_reports_missing_image_without_creating_container(self):
         fake_bin, log_file = self.make_fake_podman(image_exists=False)
         res = self.run_smoke(fake_bin=fake_bin)
@@ -635,15 +757,24 @@ class ReadmeTests(unittest.TestCase):
         for expected in (
             'Linux and WSL',
             'Windows (Podman Machine)',
-            'rocky9-systemd.json',
-            'mirrors/rocky9.json',
+            'macOS (Apple Silicon Podman Machine)',
+            'recipes/rocky9-systemd.x86_64.json',
+            'recipes/rocky9-systemd.aarch64.json',
+            'mirrors/rocky9.x86_64.json',
+            'mirrors/rocky9.aarch64.json',
             'rocky9-mirror-9-x86_64-1.json',
+            'rocky9-mirror-9-aarch64-1.json',
+            'sandbox-ref-47+',
+            'sandbox-ref-48+',
+            'podman machine ssh',
             './build.sh',
             '.\\build.ps1',
+            '--arch',
             '--recipe-dir',
             '--mirror-name',
             '--mirror-default',
             '--no-register-hint',
+            '-Arch',
             '-RecipeDir',
             '-MirrorName',
             '-MirrorDefault',
@@ -669,6 +800,7 @@ class ReadmeTests(unittest.TestCase):
             'ROCKY9_TOOLCHAIN_TEST_TMPDIR',
             'dl.rockylinux.org',
             PINNED_IMAGE,
+            PINNED_ARM64_IMAGE,
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, text)
