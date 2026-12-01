@@ -1,31 +1,48 @@
 <#
 .SYNOPSIS
-Installs the kit's sandbox toolchain recipe, rocky9-systemd-<version>.json,
-outside the kit (README.md, Operators: Windows (Podman Machine)).
+Installs the kit's sandbox toolchain recipe (rocky9-systemd-<version>.json) and
+companion Rocky Linux 9 RPM mirror profile outside the kit (README.md,
+Operators: Windows (Podman Machine)).
 
 .DESCRIPTION
 Nothing is built: the recipe pins the Rocky Linux 9 init image by digest, and
-the sandbox's --container-toolchain add pulls it. The script copies the kit's
-rocky9-systemd.json, byte for byte, to the recipe directory; it needs neither
-podman.exe nor a running Podman machine. The sandbox reaches Windows files
-through drive letters only (C:\ is /mnt/c), so the kit and the recipe
-directory must be on a drive letter. The script never changes the sandbox
-toolchain library: it prints the commands that register the recipe.
+--container-toolchain add pulls it. The script copies the kit's
+rocky9-systemd.json and mirrors\rocky9.json to the output directory; it needs
+neither podman.exe nor a running Podman machine. The sandbox reaches Windows
+files through drive letters only (C:\ is /mnt/c), so the kit and output
+directory must be on a local drive letter. The script never changes the sandbox
+toolchain or mirror libraries: it prints separate commands to register
+rocky9-systemd and optionally the Rocky Linux 9 RPM mirror profile.
 
 .PARAMETER RecipeDir
-Where to write rocky9-systemd-<version>.json
+Where to write the recipe and mirror profile
 (default: %LOCALAPPDATA%\rocky9-systemd-toolchain).
+
+.PARAMETER MirrorName
+Name of the installed mirror profile (default: rocky9).
+
+.PARAMETER MirrorDefault
+Set "default": true on the installed mirror profile (default: false).
+
+.PARAMETER NoRegisterHint
+Omit installed paths and registration commands from the output.
 #>
 [CmdletBinding()]
 param(
-    [string]$RecipeDir = ''
+    [string]$RecipeDir = '',
+    [AllowEmptyString()][string]$MirrorName = 'rocky9',
+    [switch]$MirrorDefault,
+    [switch]$NoRegisterHint
 )
 
 Set-StrictMode -Version 3
 $ErrorActionPreference = 'Stop'
 
-$Name = 'rocky9-systemd'
+$Tool = 'rocky9-systemd'
+$DefaultMirrorName = 'rocky9'
+$MaxProfileBytes = 65536
 $Wrappers = 'sandbox-container, claude-container, codex-container, opencode-container, pi-container or antigravity-container'
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Exit-Build([string]$Message) {
     [Console]::Error.WriteLine('build.ps1: ' + $Message)
@@ -54,11 +71,84 @@ function Test-SandboxPath([string]$Path) {
 }
 
 function Get-RecipeField($Recipe, [string]$Field) {
-    # The value of a top-level field of the parsed recipe, or $null.
     if ($Recipe -isnot [Management.Automation.PSCustomObject]) { return $null }
     $property = $Recipe.PSObject.Properties[$Field]
     if ($null -eq $property) { return $null }
     return $property.Value
+}
+
+function ConvertTo-JsonString([string]$Value) {
+    return '"' + $Value.Replace('\', '\\').Replace('"', '\"') + '"'
+}
+
+function Format-MirrorProfileJson(
+    [string]$ProfileName,
+    [string]$Revision,
+    [bool]$IsDefault,
+    [object[]]$UpstreamList
+) {
+    $items = @($UpstreamList)
+    $lines = New-Object System.Collections.Generic.List[string]
+    [void]$lines.Add('{')
+    [void]$lines.Add('  "schema": 1,')
+    [void]$lines.Add('  "name": ' + (ConvertTo-JsonString $ProfileName) + ',')
+    [void]$lines.Add('  "revision": ' + (ConvertTo-JsonString $Revision) + ',')
+    [void]$lines.Add('  "default": ' + $(if ($IsDefault) { 'true' } else { 'false' }) + ',')
+    [void]$lines.Add('  "upstreams": [')
+    for ($u = 0; $u -lt $items.Count; $u++) {
+        $item = $items[$u]
+        $artifacts = @()
+        if ($null -ne $item.ArtifactBaseUrls) {
+            $artifacts = @($item.ArtifactBaseUrls)
+        }
+        [void]$lines.Add('    {')
+        [void]$lines.Add('      "id": ' + (ConvertTo-JsonString $item.Id) + ',')
+        [void]$lines.Add('      "ecosystem": ' + (ConvertTo-JsonString $item.Ecosystem) + ',')
+        if ($artifacts.Count -gt 0) {
+            [void]$lines.Add('      "base_url": ' + (ConvertTo-JsonString $item.BaseUrl) + ',')
+            [void]$lines.Add('      "artifact_bases": [')
+            for ($i = 0; $i -lt $artifacts.Count; $i++) {
+                [void]$lines.Add('        {')
+                [void]$lines.Add('          "base_url": ' + (ConvertTo-JsonString $artifacts[$i]))
+                if ($i -lt ($artifacts.Count - 1)) {
+                    [void]$lines.Add('        },')
+                } else {
+                    [void]$lines.Add('        }')
+                }
+            }
+            [void]$lines.Add('      ]')
+        } else {
+            [void]$lines.Add('      "base_url": ' + (ConvertTo-JsonString $item.BaseUrl))
+        }
+        if ($u -lt ($items.Count - 1)) {
+            [void]$lines.Add('    },')
+        } else {
+            [void]$lines.Add('    }')
+        }
+    }
+    [void]$lines.Add('  ]')
+    [void]$lines.Add('}')
+    return ($lines -join "`n") + "`n"
+}
+
+function Write-AtomicFile([string]$Directory, [string]$FileName, [byte[]]$Bytes) {
+    $target = Join-Path $Directory $FileName
+    $staged = Join-Path $Directory ('.' + $FileName + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [void][IO.Directory]::CreateDirectory($Directory)
+        [IO.File]::WriteAllBytes($staged, $Bytes)
+        if ([IO.File]::Exists($target)) {
+            # [NullString]::Value: a plain $null would reach .NET as an empty backup path.
+            [IO.File]::Replace($staged, $target, [NullString]::Value)
+        } else {
+            [IO.File]::Move($staged, $target)
+        }
+    } catch {
+        $reason = $_.Exception.Message
+        Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+        Exit-Build ('cannot write ' + $target + ': ' + $reason)
+    }
+    return $target
 }
 
 $kit = Get-FullPath $PSScriptRoot
@@ -67,8 +157,7 @@ if (-not (Test-SandboxPath $kit)) {
         'drive letters, so copy the kit to a local drive')
 }
 
-# The recipe must stay outside the kit: the sandbox refuses a recipe inside a
-# session's writable mounts, and the kit must not become a workspace.
+# Validate recipe directory before creating or writing anything.
 if (-not $RecipeDir) {
     if (-not $env:LOCALAPPDATA) { Exit-Build 'LOCALAPPDATA is not set; pass -RecipeDir' }
     $RecipeDir = Join-Path $env:LOCALAPPDATA 'rocky9-systemd-toolchain'
@@ -89,65 +178,136 @@ if (-not (Test-SandboxPath $RecipeDir)) {
         'files only through drive letters, so choose a directory on a local drive (-RecipeDir)')
 }
 
-# The installed file is named after the recipe's own name and version.
-$sourceRecipe = Join-Path $kit ($Name + '.json')
-if (-not (Test-Path -LiteralPath $sourceRecipe -PathType Leaf)) { Exit-Build ('cannot read the kit''s recipe ' + $sourceRecipe) }
+# Load and validate the recipe before touching the filesystem.
+$sourceRecipe = Join-Path $kit ($Tool + '.json')
+if (-not (Test-Path -LiteralPath $sourceRecipe -PathType Leaf)) {
+    Exit-Build ('cannot read the kit''s recipe ' + $sourceRecipe)
+}
 try {
-    $parsed = [IO.File]::ReadAllText($sourceRecipe) | ConvertFrom-Json
+    $recipeBytes = [IO.File]::ReadAllBytes($sourceRecipe)
+    $parsedRecipe = $Utf8NoBom.GetString($recipeBytes) | ConvertFrom-Json
 } catch {
     Exit-Build ('cannot read ' + $sourceRecipe + ': ' + $_.Exception.Message)
 }
-$recipeName = Get-RecipeField $parsed 'name'
-if (-not (($recipeName -is [string]) -and ($recipeName -ceq $Name))) {
-    Exit-Build ($sourceRecipe + ' does not name the toolchain ' + $Name)
+$recipeName = Get-RecipeField $parsedRecipe 'name'
+if (-not (($recipeName -is [string]) -and ($recipeName -ceq $Tool))) {
+    Exit-Build ($sourceRecipe + ' does not name the toolchain ' + $Tool)
 }
-$version = Get-RecipeField $parsed 'version'
-if (-not (($version -is [string]) -and ($version -cmatch '^[0-9A-Za-z][0-9A-Za-z._-]*\z'))) {
-    Exit-Build ($sourceRecipe + ' has no usable version: ' + [string]$version)
+$recipeVersion = Get-RecipeField $parsedRecipe 'version'
+if (-not (($recipeVersion -is [string]) -and ($recipeVersion -cmatch '^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}\z'))) {
+    Exit-Build ($sourceRecipe + ' has no usable version: ' + [string]$recipeVersion)
 }
-$recipe = Join-Path $RecipeDir ($Name + '-' + $version + '.json')
+$recipeFileName = $Tool + '-' + $recipeVersion + '.json'
 
-# The wrappers' --container-toolchain add refuses a recipe inside the directory
-# it runs from, or inside that directory's parent when setup saved the worktree
-# scope. The recipe is never inside the kit, so the kit is accepted unless its
-# parent contains the recipe, as with a kit cloned directly in the home
-# directory; the kit's tests directory, whose parent is the kit, is accepted
-# in every case.
+# Validate mirror name and load Rocky Linux 9 RPM mirror profile before touching the filesystem.
+if (-not $MirrorName -or ($MirrorName -cnotmatch '^[a-z0-9][a-z0-9._-]{0,63}\z')) {
+    Exit-Build ("invalid -MirrorName '" + $MirrorName + "': must match [a-z0-9][a-z0-9._-]{0,63}")
+}
+
+$sourceMirror = Join-Path (Join-Path $kit 'mirrors') ($DefaultMirrorName + '.json')
+if (-not (Test-Path -LiteralPath $sourceMirror -PathType Leaf)) {
+    Exit-Build ('cannot read the kit''s mirror profile ' + $sourceMirror)
+}
+try {
+    $mirrorRawBytes = [IO.File]::ReadAllBytes($sourceMirror)
+    $parsedMirror = $Utf8NoBom.GetString($mirrorRawBytes) | ConvertFrom-Json
+} catch {
+    Exit-Build ('cannot read ' + $sourceMirror + ': ' + $_.Exception.Message)
+}
+$sourceMirrorName = Get-RecipeField $parsedMirror 'name'
+if (-not (($sourceMirrorName -is [string]) -and ($sourceMirrorName -ceq $DefaultMirrorName))) {
+    Exit-Build ($sourceMirror + ' does not name the mirror profile ' + $DefaultMirrorName)
+}
+$mirrorRevision = Get-RecipeField $parsedMirror 'revision'
+if (-not (($mirrorRevision -is [string]) -and ($mirrorRevision -cmatch '^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}\z'))) {
+    Exit-Build ($sourceMirror + ' has no usable revision: ' + [string]$mirrorRevision)
+}
+$rawUpstreams = @(Get-RecipeField $parsedMirror 'upstreams')
+if ($rawUpstreams.Count -lt 1 -or $null -eq $rawUpstreams[0]) {
+    Exit-Build ($sourceMirror + ' defines no upstream')
+}
+
+$upstreamList = New-Object System.Collections.Generic.List[object]
+foreach ($rawUpstream in $rawUpstreams) {
+    $uId = Get-RecipeField $rawUpstream 'id'
+    $uEco = Get-RecipeField $rawUpstream 'ecosystem'
+    $uBaseUrl = Get-RecipeField $rawUpstream 'base_url'
+    if (-not (($uId -is [string]) -and $uId) -or
+        -not (($uEco -is [string]) -and $uEco) -or
+        -not (($uBaseUrl -is [string]) -and $uBaseUrl)) {
+        Exit-Build ($sourceMirror + ' has an invalid upstream definition')
+    }
+    $artifactBaseList = New-Object System.Collections.Generic.List[string]
+    $rawArtifacts = Get-RecipeField $rawUpstream 'artifact_bases'
+    if ($null -ne $rawArtifacts) {
+        foreach ($entry in @($rawArtifacts)) {
+            $entryUrl = Get-RecipeField $entry 'base_url'
+            if (-not (($entryUrl -is [string]) -and $entryUrl)) {
+                Exit-Build ($sourceMirror + ' has an invalid artifact_bases entry')
+            }
+            [void]$artifactBaseList.Add($entryUrl)
+        }
+    }
+    [void]$upstreamList.Add([pscustomobject]@{
+        Id = $uId
+        Ecosystem = $uEco
+        BaseUrl = $uBaseUrl
+        ArtifactBaseUrls = $artifactBaseList.ToArray()
+    })
+}
+[object[]]$validatedUpstreams = $upstreamList.ToArray()
+
+if (($MirrorName -ceq $DefaultMirrorName) -and (-not $MirrorDefault.IsPresent)) {
+    $mirrorBytes = $mirrorRawBytes
+} else {
+    $mirrorJson = Format-MirrorProfileJson $MirrorName $mirrorRevision $MirrorDefault.IsPresent $validatedUpstreams
+    $mirrorBytes = $Utf8NoBom.GetBytes($mirrorJson)
+}
+if ($mirrorBytes.Length -gt $MaxProfileBytes) {
+    Exit-Build 'mirror profile exceeds the 64 KiB sandbox limit'
+}
+$mirrorFileName = $MirrorName + '-mirror-' + $mirrorRevision + '.json'
+
+# Compute registration directory before writing.
+$recipePreview = Join-Path $RecipeDir $recipeFileName
 $registerDir = $kit
 $kitParent = [IO.Path]::GetDirectoryName($kit)
 if ($kitParent) { $kitParent = Get-FullPath $kitParent }
-if (-not $kitParent -or (Test-Inside $recipe $kitParent)) {
+if (-not $kitParent -or (Test-Inside $recipePreview $kitParent)) {
     $registerDir = Join-Path $kit 'tests'
     if (-not (Test-Path -LiteralPath $registerDir -PathType Container)) {
         Exit-Build ('the kit has no tests directory (' + $registerDir + '); clone the kit again')
     }
 }
 
-# Copy to a temporary file next to the recipe, then replace the recipe in one step.
-$staged = Join-Path $RecipeDir ('.' + $Name + '-' + $version + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
-try {
-    [void][IO.Directory]::CreateDirectory($RecipeDir)
-    [IO.File]::Copy($sourceRecipe, $staged)
-    if ([IO.File]::Exists($recipe)) {
-        # [NullString]::Value: a plain $null would reach .NET as an empty backup path.
-        [IO.File]::Replace($staged, $recipe, [NullString]::Value)
-    } else {
-        [IO.File]::Move($staged, $recipe)
-    }
-} catch {
-    $reason = $_.Exception.Message
-    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
-    Exit-Build ('cannot write ' + $recipe + ': ' + $reason)
-}
+$installedRecipe = Write-AtomicFile $RecipeDir $recipeFileName $recipeBytes
+$mirrorProfile = Write-AtomicFile $RecipeDir $mirrorFileName $mirrorBytes
 
 Write-Output ''
-Write-Output ('Installed the ' + $Name + ' ' + $version + ' recipe (nothing to build: it pins the image by digest).')
-Write-Output ('Recipe: ' + $recipe)
-Write-Output ''
-Write-Output ('Register the toolchain from PowerShell with any sandbox wrapper (' + $Wrappers + '), for example:')
-Write-Output ''
-Write-Output ('  Set-Location -LiteralPath ''' + $registerDir.Replace("'", "''") + '''')
-Write-Output ('  sandbox-container --container-toolchain add ''' + $recipe.Replace("'", "''") + '''')
-Write-Output ''
-Write-Output 'Run them as printed, not from your home directory: the wrappers refuse a recipe inside the directory they run from.'
-Write-Output 'Close running sessions that have a container engine before replacing an installed version.'
+Write-Output ('Installed the ' + $Tool + ' ' + $recipeVersion + ' recipe (nothing to build: it pins the image by digest)')
+Write-Output ('and the ' + $MirrorName + ' Rocky Linux 9 RPM mirror profile.')
+
+if (-not $NoRegisterHint.IsPresent) {
+    $quotedDir = $registerDir.Replace("'", "''")
+    Write-Output ('Recipe (' + $Tool + '): ' + $installedRecipe)
+    Write-Output ('Mirror profile: ' + $mirrorProfile)
+    Write-Output ''
+    Write-Output ('Register the toolchain from PowerShell with any sandbox wrapper (' + $Wrappers + '), for example:')
+    Write-Output ''
+    Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
+    Write-Output ("  sandbox-container --container-toolchain add '" + $installedRecipe.Replace("'", "''") + "'")
+    Write-Output ''
+    Write-Output 'Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):'
+    Write-Output ''
+    Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
+    Write-Output ("  sandbox-container --container-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
+    Write-Output ("  sandbox-container --container-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
+    if (-not $MirrorDefault.IsPresent) {
+        Write-Output ''
+        Write-Output ('Note: ' + $Tool + ' is image-only (default: false), so activate ' + $MirrorName +
+            ' with -MirrorDefault or workspace .sandbox-mirrors.json ({"profiles": ["' + $MirrorName + '"]}).')
+    }
+    Write-Output ''
+    Write-Output 'Run registration commands as printed, not from your home directory: the wrappers refuse files inside the directory they run from.'
+    Write-Output 'Close running sessions that have a container engine before replacing an installed image toolchain.'
+}
