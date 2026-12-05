@@ -78,7 +78,7 @@ def path_is_trusted(path):
 def trusted_temp_root():
     """Find a writable directory with trusted ancestors, or return None."""
     candidates = []
-    for var in ('ROCKY9_TOOLCHAIN_TEST_TMPDIR', 'SANDBOX_TEST_TMPDIR'):
+    for var in ('ROCKY9_TOOLCHAIN_TEST_TMPDIR', 'HULL_TEST_TMPDIR'):
         value = os.environ.get(var, '').strip()
         if value:
             candidates.append(Path(value))
@@ -95,10 +95,10 @@ def trusted_temp_root():
 
 
 def find_sandbox_container():
-    """Locate sibling sandbox-container checkout for real cross-validation, if present."""
-    override = os.environ.get('SANDBOX_CONTAINER_DIR', '').strip()
+    """Locate sibling hull-core checkout for real cross-validation, if present."""
+    override = os.environ.get('HULL_REFERENCE_DIR', '').strip()
     candidates = [Path(override)] if override else []
-    candidates.append(ROOT.parent / 'sandbox-container')
+    candidates.append(ROOT.parent / 'hull-core')
     for candidate in candidates:
         if (candidate / 'setup/toolchains.py').is_file() and (candidate / 'setup/mirrors.py').is_file():
             return candidate
@@ -124,9 +124,9 @@ class RecipeAndMirrorTests(unittest.TestCase):
                 self.assertIn('--pull=never', recipe['check'])
                 self.assertIn(image, recipe['check'])
                 self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
-                self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+                self.assertTrue(any('--hull-mirror add <file>' in note for note in recipe['notes']))
                 self.assertTrue(any(expected_mirror_hint in note for note in recipe['notes']))
-                self.assertTrue(any('.sandbox-mirrors.json' in note for note in recipe['notes']))
+                self.assertTrue(any('.hull-mirrors.json' in note for note in recipe['notes']))
 
     def test_rocky9_mirror_profiles_are_reviewed_public_schema_1(self):
         for path, revision, upstreams in (
@@ -220,12 +220,12 @@ class BuildShTests(unittest.TestCase):
             sorted(p.name for p in out_dir.iterdir()),
             ['rocky9-mirror-9-x86_64-1.json', 'rocky9-systemd-1.0.0.json'],
         )
-        tc_idx = result.stdout.find('--container-toolchain add ' + str(recipe_out))
-        mirror_idx = result.stdout.find('--container-mirror add ' + str(mirror_out))
+        tc_idx = result.stdout.find('--hull-toolchain add ' + str(recipe_out))
+        mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
         self.assertGreater(tc_idx, -1)
         self.assertGreater(mirror_idx, tc_idx)
-        self.assertIn('sandbox-container --container-mirror verify rocky9', result.stdout)
-        self.assertIn('.sandbox-mirrors.json', result.stdout)
+        self.assertIn('hull-core --hull-mirror verify rocky9', result.stdout)
+        self.assertIn('.hull-mirrors.json', result.stdout)
 
     def test_aarch64_and_arm64_install_exact_aarch64_recipe_and_mirror(self):
         work = self.require_trusted_work()
@@ -350,8 +350,8 @@ class BuildShTests(unittest.TestCase):
         result = self.run_build('--arch', 'x86_64', script=kit_copy / 'build.sh', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         expected_cd = f'cd {kit_copy / "tests"} && '
-        self.assertIn(expected_cd + 'sandbox-container --container-toolchain add', result.stdout)
-        self.assertIn(expected_cd + 'sandbox-container --container-mirror add', result.stdout)
+        self.assertIn(expected_cd + 'hull-core --hull-toolchain add', result.stdout)
+        self.assertIn(expected_cd + 'hull-core --hull-mirror add', result.stdout)
 
     def test_custom_mirror_name_default_preserves_three_rpm_upstreams_and_no_register_hint(self):
         work = self.require_trusted_work()
@@ -377,8 +377,8 @@ class BuildShTests(unittest.TestCase):
             'default': True,
             'upstreams': EXPECTED_UPSTREAMS,
         })
-        self.assertNotIn('--container-toolchain add', result.stdout)
-        self.assertNotIn('--container-mirror add', result.stdout)
+        self.assertNotIn('--hull-toolchain add', result.stdout)
+        self.assertNotIn('--hull-mirror add', result.stdout)
 
         with_hint = self.run_build(
             '--arch', 'x86_64',
@@ -388,8 +388,8 @@ class BuildShTests(unittest.TestCase):
             env=self.base_env(work),
         )
         self.assertEqual(with_hint.returncode, 0, with_hint.stderr)
-        self.assertIn('sandbox-container --container-mirror verify corporate-rocky9', with_hint.stdout)
-        self.assertNotIn('.sandbox-mirrors.json', with_hint.stdout)
+        self.assertIn('hull-core --hull-mirror verify corporate-rocky9', with_hint.stdout)
+        self.assertNotIn('.hull-mirrors.json', with_hint.stdout)
 
         arm_dir = work / 'custom-mirror-arm64'
         arm_custom = self.run_build(
@@ -434,7 +434,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
     def test_installed_files_pass_sandbox_container_validation(self):
         sandbox_root = find_sandbox_container()
         if sandbox_root is None:
-            self.skipTest('Sibling sandbox-container checkout not found; set SANDBOX_CONTAINER_DIR to cross-validate')
+            self.skipTest('Sibling hull-core checkout not found; set HULL_REFERENCE_DIR to cross-validate')
         trusted_root = trusted_temp_root()
         if trusted_root is None:
             self.skipTest('No private trusted temp root found; set ROCKY9_TOOLCHAIN_TEST_TMPDIR to a 0700 directory')
@@ -507,7 +507,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
             ws_default.mkdir(mode=0o700)
             ws_selected = work / 'ws-selected'
             ws_selected.mkdir(mode=0o700)
-            (ws_selected / '.sandbox-mirrors.json').write_text('{"profiles": ["rocky9"]}\n', encoding='utf-8')
+            (ws_selected / '.hull-mirrors.json').write_text('{"profiles": ["rocky9"]}\n', encoding='utf-8')
 
             checker = """
 import os, sys
@@ -708,7 +708,7 @@ class SmokeScriptTests(unittest.TestCase):
         res = self.run_smoke(fake_bin=fake_bin)
         self.assertNotEqual(res.returncode, 0)
         self.assertIn('README.md', res.stderr)
-        self.assertIn('--container-toolchain add', res.stderr)
+        self.assertIn('--hull-toolchain add', res.stderr)
         calls = log_file.read_text(encoding='utf-8')
         self.assertNotIn('create ', calls)
 
@@ -722,7 +722,7 @@ class SmokeScriptTests(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn('README.md', res.stderr)
         self.assertIn('--mirror-default', res.stderr)
-        self.assertIn('.sandbox-mirrors.json', res.stderr)
+        self.assertIn('.hull-mirrors.json', res.stderr)
         calls = log_file.read_text(encoding='utf-8')
         self.assertNotIn('create ', calls)
 
@@ -764,8 +764,8 @@ class ReadmeTests(unittest.TestCase):
             'mirrors/rocky9.aarch64.json',
             'rocky9-mirror-9-x86_64-1.json',
             'rocky9-mirror-9-aarch64-1.json',
-            'sandbox-ref-47+',
-            'sandbox-ref-48+',
+            'hull-ref-1+',
+            'hull-ref-1+',
             'podman machine ssh',
             './build.sh',
             '.\\build.ps1',
@@ -781,13 +781,13 @@ class ReadmeTests(unittest.TestCase):
             '-NoRegisterHint',
             '0700',
             'chmod 700',
-            '--container-toolchain add',
-            '--container-toolchain verify rocky9-systemd',
-            '--container-toolchain remove rocky9-systemd',
-            '--container-mirror add',
-            '--container-mirror verify rocky9',
-            '--container-mirror remove rocky9',
-            '.sandbox-mirrors.json',
+            '--hull-toolchain add',
+            '--hull-toolchain verify rocky9-systemd',
+            '--hull-toolchain remove rocky9-systemd',
+            '--hull-mirror add',
+            '--hull-mirror verify rocky9',
+            '--hull-mirror remove rocky9',
+            '.hull-mirrors.json',
             'http://127.0.0.1:18081/mirror/rocky9/baseos/',
             'http://127.0.0.1:18081/mirror/rocky9/appstream/',
             'http://127.0.0.1:18081/mirror/rocky9/extras/',

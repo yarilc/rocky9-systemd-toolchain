@@ -16,8 +16,8 @@ $mirrorArm64File = Join-Path (Join-Path $kit 'mirrors') 'rocky9.aarch64.json'
 $onWindows = ([IO.Path]::DirectorySeparatorChar -eq '\')
 $tempRoot = if ($env:ROCKY9_TOOLCHAIN_TEST_TMPDIR) {
     $env:ROCKY9_TOOLCHAIN_TEST_TMPDIR
-} elseif ($env:SANDBOX_TEST_TMPDIR) {
-    $env:SANDBOX_TEST_TMPDIR
+} elseif ($env:HULL_TEST_TMPDIR) {
+    $env:HULL_TEST_TMPDIR
 } else {
     [IO.Path]::GetTempPath()
 }
@@ -121,12 +121,12 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($mirrorOut)) $expectedMirror 'mirror bytes differ'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name } | Sort-Object)
     Confirm-Condition ($files.Count -eq 2) ('unexpected file count: ' + ($files -join ', '))
-    $tcAddIdx = $r.Stdout.IndexOf("--container-toolchain add '" + $recipeOut.Replace("'", "''") + "'")
-    $mirrorAddIdx = $r.Stdout.IndexOf("--container-mirror add '" + $mirrorOut.Replace("'", "''") + "'")
+    $tcAddIdx = $r.Stdout.IndexOf("--hull-toolchain add '" + $recipeOut.Replace("'", "''") + "'")
+    $mirrorAddIdx = $r.Stdout.IndexOf("--hull-mirror add '" + $mirrorOut.Replace("'", "''") + "'")
     Confirm-Condition ($tcAddIdx -ge 0) 'missing toolchain add hint'
     Confirm-Condition ($mirrorAddIdx -gt $tcAddIdx) 'mirror add must follow toolchain add'
-    Confirm-Condition ($r.Stdout.Contains("sandbox-container --container-mirror verify 'rocky9'")) 'missing mirror verify'
-    Confirm-Condition ($r.Stdout.Contains('.sandbox-mirrors.json')) 'missing non-default activation note'
+    Confirm-Condition ($r.Stdout.Contains("hull-core --hull-mirror verify 'rocky9'")) 'missing mirror verify'
+    Confirm-Condition ($r.Stdout.Contains('.hull-mirrors.json')) 'missing non-default activation note'
 }
 
 Invoke-TestCase 'aarch64 and arm64 install exact aarch64 recipe and mirror profile' {
@@ -237,14 +237,14 @@ Invoke-TestCase 'Custom -MirrorName, -MirrorDefault, and -NoRegisterHint preserv
     Confirm-Condition ($upstreams[0].id -eq 'baseos' -and $upstreams[0].ecosystem -eq 'rpm' -and $upstreams[0].base_url -eq 'https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/') 'baseos mismatch'
     Confirm-Condition ($upstreams[1].id -eq 'appstream' -and $upstreams[1].ecosystem -eq 'rpm' -and $upstreams[1].base_url -eq 'https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/') 'appstream mismatch'
     Confirm-Condition ($upstreams[2].id -eq 'extras' -and $upstreams[2].ecosystem -eq 'rpm' -and $upstreams[2].base_url -eq 'https://dl.rockylinux.org/pub/rocky/9/extras/x86_64/os/') 'extras mismatch'
-    Confirm-Condition (-not $r.Stdout.Contains('--container-toolchain add')) 'toolchain hint not suppressed'
-    Confirm-Condition (-not $r.Stdout.Contains('--container-mirror add')) 'mirror hint not suppressed'
+    Confirm-Condition (-not $r.Stdout.Contains('--hull-toolchain add')) 'toolchain hint not suppressed'
+    Confirm-Condition (-not $r.Stdout.Contains('--hull-mirror add')) 'mirror hint not suppressed'
 
     $rHint = Invoke-BuildScript $buildScript ('-Arch x86_64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir) +
         " -MirrorName 'corporate-rocky9' -MirrorDefault")
     Confirm-Condition ($rHint.Code -eq 0) ('exit ' + $rHint.Code + ': ' + $rHint.Stderr)
-    Confirm-Condition ($rHint.Stdout.Contains("sandbox-container --container-mirror verify 'corporate-rocky9'")) 'missing custom verify hint'
-    Confirm-Condition (-not $rHint.Stdout.Contains('.sandbox-mirrors.json')) 'unexpected non-default note when -MirrorDefault set'
+    Confirm-Condition ($rHint.Stdout.Contains("hull-core --hull-mirror verify 'corporate-rocky9'")) 'missing custom verify hint'
+    Confirm-Condition (-not $rHint.Stdout.Contains('.hull-mirrors.json')) 'unexpected non-default note when -MirrorDefault set'
 }
 
 Invoke-TestCase 'Invalid -MirrorName is rejected before writing' {

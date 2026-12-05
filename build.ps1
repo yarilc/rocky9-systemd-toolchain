@@ -6,7 +6,7 @@ Operators: Windows (Podman Machine)).
 
 .DESCRIPTION
 Nothing is built: the recipe pins the Rocky Linux 9 init image by digest, and
---container-toolchain add pulls it. The script copies the architecture-matched
+--hull-toolchain add pulls it. The script copies the architecture-matched
 recipes\rocky9-systemd.<arch>.json and mirrors\rocky9.<arch>.json to the output
 directory; it needs neither podman.exe nor a running Podman machine. The sandbox
 reaches Windows files through drive letters only (C:\ is /mnt/c), so the kit and
@@ -46,7 +46,7 @@ $ErrorActionPreference = 'Stop'
 $Tool = 'rocky9-systemd'
 $DefaultMirrorName = 'rocky9'
 $MaxProfileBytes = 65536
-$Wrappers = 'sandbox-container, claude-container, codex-container, opencode-container, pi-container or antigravity-container'
+$Wrappers = 'hull-core, hull-amber, hull-jade, hull-slate, hull-quartz or hull-cobalt'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Exit-Build([string]$Message) {
@@ -357,17 +357,17 @@ if (-not $NoRegisterHint.IsPresent) {
     Write-Output ('Register the toolchain from PowerShell with any sandbox wrapper (' + $Wrappers + '), for example:')
     Write-Output ''
     Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
-    Write-Output ("  sandbox-container --container-toolchain add '" + $installedRecipe.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-toolchain add '" + $installedRecipe.Replace("'", "''") + "'")
     Write-Output ''
     Write-Output 'Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):'
     Write-Output ''
     Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
-    Write-Output ("  sandbox-container --container-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
-    Write-Output ("  sandbox-container --container-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
     if (-not $MirrorDefault.IsPresent) {
         Write-Output ''
         Write-Output ('Note: ' + $Tool + ' is image-only (default: false), so activate ' + $MirrorName +
-            ' with -MirrorDefault or workspace .sandbox-mirrors.json ({"profiles": ["' + $MirrorName + '"]}).')
+            ' with -MirrorDefault or workspace .hull-mirrors.json ({"profiles": ["' + $MirrorName + '"]}).')
     }
     Write-Output ''
     Write-Output 'Run registration commands as printed, not from your home directory: the wrappers refuse files inside the directory they run from.'

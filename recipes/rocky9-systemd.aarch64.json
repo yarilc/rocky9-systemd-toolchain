@@ -24,6 +24,6 @@
   "notes": [
     "Rocky Linux 9 init image for end-to-end tests of systemd services.",
     "Start the pinned image with podman run --detach --systemd=always --network=none --pull=never --entrypoint /sbin/init IMAGE, using the reference listed below.",
-    "In mirror or provider mode, enable Rocky Linux 9 DNF downloads with --container-mirror add <file> (for example rocky9-mirror-9-aarch64-1.json from rocky9-systemd-toolchain) and select it via default or .sandbox-mirrors.json."
+    "In mirror or provider mode, enable Rocky Linux 9 DNF downloads with --hull-mirror add <file> (for example rocky9-mirror-9-aarch64-1.json from rocky9-systemd-toolchain) and select it via default or .hull-mirrors.json."
   ]
 }
