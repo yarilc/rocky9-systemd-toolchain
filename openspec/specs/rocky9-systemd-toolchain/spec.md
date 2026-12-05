@@ -7,7 +7,7 @@ Provides reproducible dual-architecture (`x86_64` and `aarch64`) Rocky Linux 9 s
 ## Requirements
 
 ### Requirement: Register the Rocky Linux 9 target
-The project SHALL publish image-only schema 2 recipes `recipes/rocky9-systemd.x86_64.json` and `recipes/rocky9-systemd.aarch64.json`. Each recipe SHALL pin its architecture's `rockylinux:9-ubi-init` OCI digest, declare `registries: ["rocky9"]`, include notes under 300 characters referencing `--container-mirror add <file>`, and use an offline check verifying Rocky Linux 9 and systemd. Registration SHALL work on native Linux, WSL2, Windows, and Apple Silicon macOS.
+The project SHALL publish image-only schema 2 recipes `recipes/rocky9-systemd.x86_64.json` and `recipes/rocky9-systemd.aarch64.json`. Each recipe SHALL pin its architecture's `rockylinux:9-ubi-init` OCI digest, declare `registries: ["rocky9"]`, include notes under 300 characters referencing `--hull-mirror add <file>`, and use an offline check verifying Rocky Linux 9 and systemd. Registration SHALL work on native Linux, WSL2, Windows, and Apple Silicon macOS.
 
 #### Scenario: Register on native Linux or standalone WSL2
 - **WHEN** an operator on a native Linux host (`x86_64` or `aarch64`) or standalone WSL2 Linux distribution runs `./build.sh` (with the kit on the native WSL2 Linux filesystem when using WSL2) and then the registration command that it prints
@@ -18,16 +18,16 @@ The project SHALL publish image-only schema 2 recipes `recipes/rocky9-systemd.x8
 - **THEN** the shared library contains the architecture-matched pinned image and the recipe check passes without network access in the check container
 
 #### Scenario: Register on Apple Silicon macOS Podman Machine
-- **WHEN** an operator runs `./build.sh` from a native macOS terminal on Apple Silicon (`arm64`) and runs the printed registration command with a `sandbox-ref-48+` wrapper
+- **WHEN** an operator runs `./build.sh` from a native macOS terminal on Apple Silicon (`arm64`) and runs the printed registration command with a `hull-ref-1+` wrapper
 - **THEN** the shared library inside the Podman Machine contains the pinned `aarch64` Rocky Linux 9 init image and the offline check passes
 
 #### Scenario: Recipe declares companion rocky9 mirror registry
 - **WHEN** an operator or test loads `recipes/rocky9-systemd.x86_64.json` under sandbox toolchain policy
-- **THEN** it conforms to schema 2 with `default: false`, `registries: ["rocky9"]`, the pinned `x86_64` `rockylinux:9-ubi-init` digest, and notes under 300 characters referencing `--container-mirror add <file>`
+- **THEN** it conforms to schema 2 with `default: false`, `registries: ["rocky9"]`, the pinned `x86_64` `rockylinux:9-ubi-init` digest, and notes under 300 characters referencing `--hull-mirror add <file>`
 
 #### Scenario: ARM64 recipe pins aarch64 Rocky Linux 9 init image
 - **WHEN** an operator or test loads `recipes/rocky9-systemd.aarch64.json` under sandbox toolchain policy
-- **THEN** it conforms to schema 2 with `default: false`, `registries: ["rocky9"]`, the pinned `aarch64` `rockylinux:9-ubi-init` digest (`sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052`), and notes under 300 characters referencing `--container-mirror add <file>`
+- **THEN** it conforms to schema 2 with `default: false`, `registries: ["rocky9"]`, the pinned `aarch64` `rockylinux:9-ubi-init` digest (`sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052`), and notes under 300 characters referencing `--hull-mirror add <file>`
 
 ### Requirement: Install the recipe in the operator's configuration directory
 `build.sh` (Linux, WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1/7) SHALL install the architecture-matched recipe and mirror profile atomically without pulling or building images. Both SHALL support `--arch`/`-Arch` (auto-detected and normalized), `--recipe-dir`/`-RecipeDir`, `--mirror-name`/`-MirrorName`, `--mirror-default`/`-MirrorDefault`, and `0700` private permissions with `trusted()` validation on Unix.
@@ -73,11 +73,11 @@ The project SHALL publish image-only schema 2 recipes `recipes/rocky9-systemd.x8
 - **THEN** it exits nonzero before creating or modifying any file with an actionable permissions diagnostic
 
 ### Requirement: Print a registration command that the wrappers accept
-Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print both installed file paths and two separate shell-quoted registration blocks from the kit directory (or `tests/` when the kit's parent contains the output directory): first `--container-toolchain add` for `rocky9-systemd`, and separately optional `--container-mirror add` and `verify` commands for the mirror profile. Neither script SHALL mutate sandbox libraries.
+Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print both installed file paths and two separate shell-quoted registration blocks from the kit directory (or `tests/` when the kit's parent contains the output directory): first `--hull-toolchain add` for `rocky9-systemd`, and separately optional `--hull-mirror add` and `verify` commands for the mirror profile. Neither script SHALL mutate sandbox libraries.
 
 #### Scenario: Printed command on Linux or WSL
 - **WHEN** `./build.sh` finishes with the kit at `~/kits/rocky9-systemd-toolchain` and the default recipe directory
-- **THEN** it prints `cd <kit> && sandbox-container --container-toolchain add <recipe>` followed separately by `cd <kit> && sandbox-container --container-mirror add <mirror>` and `sandbox-container --container-mirror verify rocky9`, with absolute quoted paths that pass wrapper location checks regardless of worktree scope
+- **THEN** it prints `cd <kit> && hull-core --hull-toolchain add <recipe>` followed separately by `cd <kit> && hull-core --hull-mirror add <mirror>` and `hull-core --hull-mirror verify rocky9`, with absolute quoted paths that pass wrapper location checks regardless of worktree scope
 
 #### Scenario: Kit cloned directly in the home directory
 - **WHEN** the kit's parent directory contains the output directory, for example the kit at `~/rocky9-systemd-toolchain` or `C:\Users\me\rocky9-systemd-toolchain` with the default recipe directory
@@ -85,14 +85,14 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Printed command on Windows
 - **WHEN** `.\build.ps1` finishes
-- **THEN** it prints PowerShell commands using `Set-Location -LiteralPath '<registration directory>'` and single-quoted Windows paths (with apostrophes doubled and no machine path) for `rocky9-systemd`, and separately for optional `--container-mirror add` and `verify`
+- **THEN** it prints PowerShell commands using `Set-Location -LiteralPath '<registration directory>'` and single-quoted Windows paths (with apostrophes doubled and no machine path) for `rocky9-systemd`, and separately for optional `--hull-mirror add` and `verify`
 
 #### Scenario: Registration hint suppressed or install failed
 - **WHEN** `build.sh` runs with `--no-register-hint`, `build.ps1` runs with `-NoRegisterHint`, or either script fails
 - **THEN** it prints no registration command
 
 ### Requirement: Discover and run the registered image
-`README.md` SHALL cover native Linux (`x86_64` and `aarch64`), standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow, `sandbox-ref-47+` / `sandbox-ref-48+`). It SHALL document nested systemd and `0700` prerequisites, `--arch`/`-Arch`, separate optional mirror registration, explicit mirror activation, `dnf` `gpgcheck=1` usage, `/toolchains/toolchains.md` discovery, and both smoke tests.
+`README.md` SHALL cover native Linux (`x86_64` and `aarch64`), standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow, `hull-ref-1+` / `hull-ref-1+`). It SHALL document nested systemd and `0700` prerequisites, `--arch`/`-Arch`, separate optional mirror registration, explicit mirror activation, `dnf` `gpgcheck=1` usage, `/toolchains/toolchains.md` discovery, and both smoke tests.
 
 #### Scenario: Use the target in a running session
 - **WHEN** the recipe is added on the host or Podman Machine serving a session that already has a container engine
@@ -104,7 +104,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Operator sets up testing on Apple Silicon macOS from the README
 - **WHEN** an operator reads the macOS section of `README.md`
-- **THEN** it documents running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal (`sandbox-ref-47+` / `sandbox-ref-48+`) without manual `podman machine ssh`, `$HOME` path sharing, host CA trust behind proxies, and Podman Machine recreation
+- **THEN** it documents running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal (`hull-ref-1+` / `hull-ref-1+`) without manual `podman machine ssh`, `$HOME` path sharing, host CA trust behind proxies, and Podman Machine recreation
 
 #### Scenario: README registration commands pass the location check
 - **WHEN** an operator copies a registration example from the README on Linux, WSL, Windows, or macOS
@@ -112,7 +112,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Operator configures DNF through the Rocky Linux 9 mirror
 - **WHEN** an operator reads the mirror section of the README
-- **THEN** it explains that `rocky9-systemd` is image-only (`default: false`) so `rocky9` must be activated via `--mirror-default` or `.sandbox-mirrors.json`, and provides verified `dnf` `gpgcheck=1` commands targeting `http://127.0.0.1:18081/mirror/rocky9/`
+- **THEN** it explains that `rocky9-systemd` is image-only (`default: false`) so `rocky9` must be activated via `--mirror-default` or `.hull-mirrors.json`, and provides verified `dnf` `gpgcheck=1` commands targeting `http://127.0.0.1:18081/mirror/rocky9/`
 
 ### Requirement: Verify systemd in the session engine
 The project SHALL provide an LF-encoded offline smoke test (`tests/smoke-systemd.sh`) that loads the architecture-matched recipe (`x86_64` or `aarch64`) and boots the registered image in the session's rootless Podman engine. It SHALL verify that systemd is PID 1, boot reaches `running` or `degraded`, a transient unit succeeds, and its journal has the expected output, with platform-neutral diagnostics across Linux, WSL2, Windows, and macOS sessions.
@@ -145,4 +145,4 @@ The project SHALL provide an LF-encoded mirror smoke test (`tests/smoke-dnf-mirr
 
 #### Scenario: Mirror DNF smoke test reports missing image or inactive mirror
 - **WHEN** the pinned image is unavailable or the local mirror does not serve `rocky9/baseos/repodata/repomd.xml`
-- **THEN** `tests/smoke-dnf-mirror.sh` exits nonzero with a diagnostic pointing to `README.md` (mentioning `--mirror-default` and `.sandbox-mirrors.json`) and leaves no container behind
+- **THEN** `tests/smoke-dnf-mirror.sh` exits nonzero with a diagnostic pointing to `README.md` (mentioning `--mirror-default` and `.hull-mirrors.json`) and leaves no container behind

@@ -18,8 +18,8 @@ A Rocky Linux 9 init image for end-to-end tests that manage systemd services in 
 
 ## Operators
 
-Every sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`,
-`opencode-container`, `pi-container`, or `antigravity-container`) shares one
+Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`,
+`hull-slate`, `hull-quartz`, or `hull-cobalt`) shares one
 host toolchain library and one host dependency mirror library. `build.sh`
 (Linux, standalone WSL2, and macOS) and `build.ps1` (Windows PowerShell 5.1 and
 PowerShell 7) install the architecture-matched `rocky9-systemd-1.0.0.json` and
@@ -32,8 +32,8 @@ sandbox libraries: they print separate commands to register `rocky9-systemd`
 and optionally the Rocky Linux 9 RPM mirror profile. Run the commands printed
 by the script as shown.
 
-**Why not from `~`.** Both `--container-toolchain add` and
-`--container-mirror add` refuse files inside the directory they run from, or
+**Why not from `~`.** Both `--hull-toolchain add` and
+`--hull-mirror add` refuse files inside the directory they run from, or
 inside that directory's parent when setup saved the worktree scope. The output
 directory sits under your home directory, so the printed commands first enter
 the kit directory, or the kit's `tests` directory when the kit sits directly in
@@ -62,15 +62,15 @@ Prerequisites:
   WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c`
   (`drvfs`) for Unix permissions, performance, and LF line endings;
 - private `0700` directory ancestors for the output directory (not writable by
-  group or others, as required by `--container-mirror add` `trusted()` checks;
+  group or others, as required by `--hull-mirror add` `trusted()` checks;
   if an ancestor such as `~/.config` or an earlier `~/.config/rocky9-systemd-toolchain`
   is `0775`, fix it with `chmod 700 ~/.config` or `chmod 700 ~/.config/rocky9-systemd-toolchain`);
-- a configured sandbox wrapper (`--container-setup`) with an engine image that
+- a configured sandbox wrapper (`--hull-setup`) with an engine image that
   supports nested systemd cgroup delegation;
 - Python 3, which `build.sh` and the sandbox wrappers need on the host;
 - network access to Docker Hub during toolchain registration, and to
   `dl.rockylinux.org` during optional mirror verification (behind a
-  TLS-intercepting proxy, enable host CA trust in `--container-setup`).
+  TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
 
 Install the recipe and companion mirror profile as your own user, not root:
 
@@ -95,14 +95,14 @@ the exact commands that `./build.sh` prints for your checkout):
 
 ```bash
 # 1. Register the Rocky Linux 9 systemd image toolchain:
-cd /home/me/kits/rocky9-systemd-toolchain && sandbox-container --container-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json
+cd /home/me/kits/rocky9-systemd-toolchain && hull-core --hull-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json
 
 # 2. Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):
-cd /home/me/kits/rocky9-systemd-toolchain && sandbox-container --container-mirror add /home/me/.config/rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json
-sandbox-container --container-mirror verify rocky9
+cd /home/me/kits/rocky9-systemd-toolchain && hull-core --hull-mirror add /home/me/.config/rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json
+hull-core --hull-mirror verify rocky9
 ```
 
-Any wrapper can run these commands in place of `sandbox-container`. A recipe
+Any wrapper can run these commands in place of `hull-core`. A recipe
 copied by hand as `rocky9-systemd.json` with an earlier version of this README
 can be deleted: it has the same image reference.
 
@@ -114,13 +114,13 @@ before the library held any images, open a new session to start its engine.
 Managing the toolchain and optional mirror profile:
 
 ```bash
-sandbox-container --container-toolchain list
-sandbox-container --container-toolchain verify rocky9-systemd
-sandbox-container --container-toolchain remove rocky9-systemd
+hull-core --hull-toolchain list
+hull-core --hull-toolchain verify rocky9-systemd
+hull-core --hull-toolchain remove rocky9-systemd
 
-sandbox-container --container-mirror list
-sandbox-container --container-mirror verify rocky9
-sandbox-container --container-mirror remove rocky9
+hull-core --hull-mirror list
+hull-core --hull-mirror verify rocky9
+hull-core --hull-mirror remove rocky9
 ```
 
 Close running sessions that have a container engine before removing or
@@ -135,7 +135,7 @@ follow [Linux and WSL](#linux-and-wsl).
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured
-  sandbox wrapper (`--container-setup`), for registration;
+  sandbox wrapper (`--hull-setup`), for registration;
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - this checkout and the recipe directory on a local Windows drive letter;
@@ -166,37 +166,37 @@ With the clone above, `.\build.ps1` prints two separate registration blocks
 ```powershell
 # 1. Register the Rocky Linux 9 systemd image toolchain:
 Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain'
-sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-systemd-1.0.0.json'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-systemd-1.0.0.json'
 
 # 2. Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):
 Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain'
-sandbox-container --container-mirror add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-mirror-9-x86_64-1.json'
-sandbox-container --container-mirror verify 'rocky9'
+hull-core --hull-mirror add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-mirror-9-x86_64-1.json'
+hull-core --hull-mirror verify 'rocky9'
 ```
 
-Run these lines with any sandbox wrapper, for example `sandbox-container` or
-`codex-container`. Do not run them from your home folder, which contains
+Run these lines with any sandbox wrapper, for example `hull-core` or
+`hull-jade`. Do not run them from your home folder, which contains
 `%LOCALAPPDATA%`. A recipe copied by hand as `rocky9-systemd.json` with an
 earlier version of this README can be deleted.
 
 Listing, verifying, and removing work the same way from PowerShell
-(`--container-toolchain list`, `verify rocky9-systemd`, `remove rocky9-systemd`,
-and `--container-mirror list`, `verify rocky9`, `remove rocky9`). If you
+(`--hull-toolchain list`, `verify rocky9-systemd`, `remove rocky9-systemd`,
+and `--hull-mirror list`, `verify rocky9`, `remove rocky9`). If you
 recreate the Podman Machine, its toolchain and mirror libraries are removed:
-rerun `--container-setup` and then register the recipe and optional mirror
+rerun `--hull-setup` and then register the recipe and optional mirror
 profile again.
 
 ### macOS (Apple Silicon Podman Machine)
 
 Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple
 Silicon (`arm64` / `aarch64`) when running Podman Desktop's Linux Podman
-Machine with a `sandbox-ref-47+` managed sandbox command (`sandbox-ref-48+`
+Machine with a `hull-ref-1+` managed sandbox command (`hull-ref-1+`
 required for SELinux-enforcing Podman Machine Linux guests).
 
 Prerequisites:
 - a running rootless Podman Machine (`podman machine list`) and a configured
-  macOS sandbox wrapper (`--container-install` / `--container-setup`,
-  `sandbox-ref-48+` recommended) with an engine image that supports nested
+  macOS sandbox wrapper (`--hull-install` / `--hull-setup`,
+  `hull-ref-1+` recommended) with an engine image that supports nested
   systemd cgroup delegation;
 - Python 3 on macOS (also required by the sandbox wrapper);
 - keep this checkout and `--recipe-dir` under a host path shared with the
@@ -204,7 +204,7 @@ Prerequisites:
   `~/.config/rocky9-systemd-toolchain`), outside every sandbox workspace;
 - network access to Docker Hub from the Podman Machine during toolchain
   registration, and to `dl.rockylinux.org` during optional mirror verification
-  (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`
+  (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`
   and import your CA into the Podman Machine).
 
 From a native macOS terminal:
@@ -220,13 +220,13 @@ cd ~/kits/rocky9-systemd-toolchain
 `rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-aarch64-1.json` under
 `~/.config/rocky9-systemd-toolchain` (mode `0700`), and prints the exact
 commands to run directly from your macOS terminal — no manual
-`podman machine ssh` is required. Run the printed `--container-toolchain add`
-command (and optionally `--container-mirror add` and `verify`) with any
-configured sandbox wrapper (`sandbox-container`, `claude-container`,
-`codex-container`, etc.), never from `~`.
+`podman machine ssh` is required. Run the printed `--hull-toolchain add`
+command (and optionally `--hull-mirror add` and `verify`) with any
+configured sandbox wrapper (`hull-core`, `hull-amber`,
+`hull-jade`, etc.), never from `~`.
 
 If you recreate the Podman Machine, its toolchain and mirror libraries are
-removed: rerun `--container-install` / `--container-setup`, then register
+removed: rerun `--hull-install` / `--hull-setup`, then register
 `rocky9-systemd` and (optionally) `rocky9` again.
 
 ## Image reference
@@ -244,21 +244,21 @@ Use the exact image reference listed under `rocky9-systemd` in `/toolchains/tool
 
 ## Verify systemd in the session (offline)
 
-Start a sandbox session from this checkout (for example `sandbox-container`,
-`claude-container`, or `codex-container`), then verify that `rocky9-systemd`
+Start a sandbox session from this checkout (for example `hull-core`,
+`hull-amber`, or `hull-jade`), then verify that `rocky9-systemd`
 is listed in `/toolchains/toolchains.md` and run the offline smoke test with
 Bash, Python 3, and the session's Podman client:
 
 ```bash
 # On the host (Linux, WSL2, or PowerShell), from this checkout:
-sandbox-container
+hull-core
 
 # Inside the sandbox session:
 grep -A8 '^## rocky9-systemd' /toolchains/toolchains.md
 bash tests/smoke-systemd.sh
 ```
 
-You can also run the smoke test non-interactively with `sandbox-container -c 'bash tests/smoke-systemd.sh'`.
+You can also run the smoke test non-interactively with `hull-core -c 'bash tests/smoke-systemd.sh'`.
 
 The offline smoke test starts the image with `--network=none`, verifies that
 systemd is PID 1, waits for systemd to reach `running` or `degraded`, and
@@ -297,8 +297,8 @@ the profile at session startup. Activate `rocky9` using either:
 
 1. Default profile installation: run `./build.sh --mirror-default` (or
    `.\build.ps1 -MirrorDefault`) and register the resulting profile with
-   `--container-mirror add`, OR
-2. Per-workspace selection: create `.sandbox-mirrors.json` in your workspace
+   `--hull-mirror add`, OR
+2. Per-workspace selection: create `.hull-mirrors.json` in your workspace
    root before launching the session:
    ```json
    {"profiles": ["rocky9"]}
@@ -340,7 +340,7 @@ pass a different package name as the first argument, or set
 ```bash
 bash tests/smoke-dnf-mirror.sh
 # Or non-interactively from the host:
-sandbox-container -c 'bash tests/smoke-dnf-mirror.sh'
+hull-core -c 'bash tests/smoke-dnf-mirror.sh'
 ```
 
 `tests/smoke-dnf-mirror.sh` verifies rootless Podman, confirms the pinned image
@@ -354,10 +354,10 @@ removes its containers on exit.
 Run the installer and schema test suites on the host (no network or container
 pulls required):
 
-- Linux, WSL2, or macOS (use a private `0700` temporary directory for `trusted()` tests; set `SANDBOX_CONTAINER_DIR` to also cross-validate against `sandbox-container`):
+- Linux, WSL2, or macOS (use a private `0700` temporary directory for `trusted()` tests; set `HULL_REFERENCE_DIR` to also cross-validate against `hull-core`):
   ```bash
   ROCKY9_TOOLCHAIN_TEST_TMPDIR="$HOME/.cache" \
-      SANDBOX_CONTAINER_DIR=../sandbox-container \
+      HULL_REFERENCE_DIR=../hull-core \
       python3 -m unittest discover -s tests -v
   ```
 - Windows PowerShell 5.1 or PowerShell 7:
