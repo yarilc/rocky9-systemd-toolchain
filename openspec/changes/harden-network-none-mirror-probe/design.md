@@ -58,3 +58,15 @@ The `dnf` example passes `--setopt=m-baseos.skip_if_unavailable=False --setopt=m
 ## Risks / Trade-offs
 
 - **[Risk]** A future `dnf` prints another connection error text. → **Mitigation:** the test fails with the text shown and never passes silently.
+
+## Verification record
+
+The checks ran on 2026-12-06 in a Claude Code session on the `hull` machine (Linux aarch64 `7.2.11-300.fc45.aarch64`, Python 3.11.2), with npm absent from `PATH` and private workspace scratch storage. An independent Haiku subagent ran the suites; its report was checked against the logs.
+
+| Check | Result |
+| --- | --- |
+| `python3 -m unittest discover -s tests -v` with `HULL_REFERENCE_DIR=../hull-core`, branch `5b68259` | 25 tests, 1 failure: `test_smoke_dnf_mirror_passes_default_and_custom_package_and_cleans_up`. |
+| Same suite on `main` (`180c963`, exported) | 24 tests, the same failure. The case expects the `x86_64` image digest (`99cbe0f1…`) and this `aarch64` host selects `6e04b867…`, as in the 2026-12-05 record. On the branch, the new checks of `skip_if_unavailable=False` in the install and the probe run before that assertion and pass. The new case `test_smoke_dnf_mirror_fails_when_network_none_probe_fails_without_connection_error` passes. |
+| Live probe: the exact probe block of `tests/smoke-dnf-mirror.sh`, run against `rockylinux@sha256:6e04b867…` with `--network=none` | `dnf` exited 1 with `Curl error (7): Couldn't connect to server … [Failed to connect to 127.0.0.1 port 18081: Connection refused]`; the classification reported isolation. |
+| `bash -n tests/smoke-dnf-mirror.sh`, `python3 -I ../hull-core/tools/legacy-names.py .`, `openspec validate harden-network-none-mirror-probe --strict`, `git diff --check main` | Passed. |
+| ShellCheck | Unavailable in the session: no `shellcheck` binary or image. |

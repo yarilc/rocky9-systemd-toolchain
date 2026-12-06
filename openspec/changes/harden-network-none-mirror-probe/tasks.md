@@ -12,7 +12,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `python3 -m unittest discover -s tests -v` with `HULL_REFERENCE_DIR=../hull-core` and compare it with `main` on the same host. Also run `python3 -I ../hull-core/tools/legacy-names.py .`, `openspec validate harden-network-none-mirror-probe --strict` and `git diff --check`. Record the results in a "Verification record" section of this design.
+- [x] 3.1 Run `python3 -m unittest discover -s tests -v` with `HULL_REFERENCE_DIR=../hull-core` and compare it with `main` on the same host. Also run `python3 -I ../hull-core/tools/legacy-names.py .`, `openspec validate harden-network-none-mirror-probe --strict` and `git diff --check`. Record the results in a "Verification record" section of this design.
 
 ## Follow-up after closure
 
