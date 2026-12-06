@@ -318,6 +318,7 @@ podman exec "$target" dnf -y --disablerepo='*' \
     --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \
     --repofrompath='m-app,http://127.0.0.1:18081/mirror/rocky9/appstream/' \
     --enablerepo=m-baseos --enablerepo=m-app \
+    --setopt=m-baseos.skip_if_unavailable=False --setopt=m-app.skip_if_unavailable=False \
     --setopt=m-baseos.gpgcheck=1 --setopt=m-app.gpgcheck=1 \
     --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
     --setopt=m-app.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
@@ -325,7 +326,10 @@ podman exec "$target" dnf -y --disablerepo='*' \
 podman stop "$target"
 ```
 
-You can use the same `dnf` flags inside a `Containerfile` built with
+With `skip_if_unavailable=False` for both repositories, `dnf` reports an
+unreachable mirror as such, whatever the image's `/etc/dnf/dnf.conf` sets,
+instead of skipping it and reporting only a missing package. You can use the
+same `dnf` flags inside a `Containerfile` built with
 `podman build --pull=never --network=host`. Add
 `--repofrompath='m-extras,http://127.0.0.1:18081/mirror/rocky9/extras/'` when a
 package requires the `extras` repository.

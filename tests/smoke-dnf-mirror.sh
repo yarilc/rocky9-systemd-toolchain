@@ -118,10 +118,13 @@ container_id=$(timeout 60 podman create --name "$container_name" --pull=never --
 timeout 60 podman start "$container_id" >/dev/null \
     || fail 'Could not start the Rocky Linux 9 mirror smoke container.'
 
+# Disable skip_if_unavailable per repository so the verdict does not depend on
+# the image's dnf.conf: with it enabled, dnf skips an unreachable mirror and exits 0.
 timeout 180 podman exec "$container_id" dnf -y --disablerepo='*' \
     --repofrompath="m-baseos,${baseos_url}" \
     --repofrompath="m-app,${appstream_url}" \
     --enablerepo=m-baseos --enablerepo=m-app \
+    --setopt=m-baseos.skip_if_unavailable=False --setopt=m-app.skip_if_unavailable=False \
     --setopt=m-baseos.gpgcheck=1 --setopt=m-app.gpgcheck=1 \
     --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
     --setopt=m-app.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
@@ -131,12 +134,20 @@ timeout 180 podman exec "$container_id" dnf -y --disablerepo='*' \
 timeout 30 podman exec "$container_id" rpm -q -- "$pkg" >/dev/null \
     || fail "Package $pkg was not installed inside the disposable container."
 
-if timeout 60 podman run --rm --name "$netnone_name" --pull=never --network=none \
+# Isolation holds only when dnf could not connect: exit 0 means the container
+# reached the mirror, and any other failure proves nothing about isolation.
+netnone_status=0
+netnone_out=$(timeout 60 podman run --rm --name "$netnone_name" --pull=never --network=none \
     --entrypoint dnf "$image" -y --disablerepo='*' \
     --repofrompath="m-baseos,${baseos_url}" \
     --enablerepo=m-baseos \
+    --setopt=m-baseos.skip_if_unavailable=False \
     --setopt=m-baseos.gpgcheck=1 \
     --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
-    makecache >/dev/null 2>&1; then
+    makecache 2>&1) || netnone_status=$?
+if (( netnone_status == 0 )); then
     fail "Container with --network=none unexpectedly reached the local mirror ($baseos_url)."
+fi
+if ! grep -qE "Curl error \(7\)|Could not connect|Couldn't connect|Failed to connect" <<<"$netnone_out"; then
+    fail "The --network=none isolation probe failed without a connection error (status $netnone_status): $(tail -n 5 <<<"$netnone_out")"
 fi

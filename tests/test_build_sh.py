@@ -617,7 +617,8 @@ class SmokeScriptTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server.server_address[1], seen_paths
 
-    def make_fake_podman(self, *, image_exists=True, netnone_succeeds=False):
+    def make_fake_podman(self, *, image_exists=True, netnone='isolated'):
+        """A fake session engine; netnone is the --network=none probe outcome: isolated, reached or other."""
         fake_bin = self.work / 'fake-bin'
         fake_bin.mkdir(exist_ok=True)
         log_file = self.work / 'podman.log'
@@ -634,7 +635,17 @@ class SmokeScriptTests(unittest.TestCase):
             '  create) echo "cid-mock-123"; exit 0 ;;\n'
             '  start) exit 0 ;;\n'
             '  exec) exit 0 ;;\n'
-            f'  run) exit {0 if netnone_succeeds else 1} ;;\n'
+            '  run)\n'
+            f'    case {netnone!r} in\n'
+            '      reached) exit 0 ;;\n'
+            '      isolated)\n'
+            '        echo "  - Curl error (7): Couldn\'t connect to server for http://127.0.0.1:18081/mirror/ '
+            '[Failed to connect to 127.0.0.1 port 18081: Connection refused]"\n'
+            '        echo "Error: Failed to download metadata for repo \'m-baseos\'" >&2\n'
+            '        exit 1 ;;\n'
+            '      *) echo "Error: creating container storage: the container name is already in use" >&2; exit 125 ;;\n'
+            '    esac\n'
+            '    ;;\n'
             '  rm) exit 0 ;;\n'
             'esac\n'
             'exit 1\n',
@@ -663,7 +674,7 @@ class SmokeScriptTests(unittest.TestCase):
             '/mirror/rocky9/baseos/repodata/repomd.xml',
             '/mirror/corporate-rocky9/baseos/repodata/repomd.xml',
         })
-        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone_succeeds=False)
+        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone='isolated')
         base_url = f'http://127.0.0.1:{port}/mirror'
 
         res = self.run_smoke(fake_bin=fake_bin, extra_env={'ROCKY9_MIRROR_BASE': base_url})
@@ -671,6 +682,14 @@ class SmokeScriptTests(unittest.TestCase):
         self.assertIn('Rocky Linux 9 DNF mirror smoke test passed (tree via rocky9).', res.stdout)
         self.assertIn('/mirror/rocky9/baseos/repodata/repomd.xml', seen)
         calls = log_file.read_text(encoding='utf-8')
+        # Checked before the image reference, which depends on the host architecture.
+        install = [line for line in calls.splitlines() if line.startswith('exec ') and 'install -- tree' in line]
+        probe = [line for line in calls.splitlines() if line.startswith('run ') and '--network=none' in line]
+        self.assertEqual(len(install), 1, calls)
+        self.assertEqual(len(probe), 1, calls)
+        self.assertIn('--setopt=m-baseos.skip_if_unavailable=False', install[0])
+        self.assertIn('--setopt=m-app.skip_if_unavailable=False', install[0])
+        self.assertIn('--setopt=m-baseos.skip_if_unavailable=False', probe[0])
         self.assertIn(f'image exists {PINNED_IMAGE}', calls)
         self.assertIn('--setopt=m-baseos.gpgcheck=1', calls)
         self.assertIn('--setopt=m-app.gpgcheck=1', calls)
@@ -694,7 +713,7 @@ class SmokeScriptTests(unittest.TestCase):
 
     def test_smoke_dnf_mirror_selects_aarch64_image_on_arm64(self):
         port, _ = self.start_mock_mirror({'/mirror/rocky9/baseos/repodata/repomd.xml'})
-        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone_succeeds=False)
+        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone='isolated')
         fake_uname = fake_bin / 'uname'
         fake_uname.write_text('#!/bin/sh\necho aarch64\n', encoding='utf-8')
         os.chmod(fake_uname, 0o755)
@@ -728,13 +747,28 @@ class SmokeScriptTests(unittest.TestCase):
 
     def test_smoke_dnf_mirror_fails_when_network_none_reaches_mirror_and_still_cleans_up(self):
         port, _ = self.start_mock_mirror({'/mirror/rocky9/baseos/repodata/repomd.xml'})
-        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone_succeeds=True)
+        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone='reached')
         res = self.run_smoke(
             fake_bin=fake_bin,
             extra_env={'ROCKY9_MIRROR_BASE': f'http://127.0.0.1:{port}/mirror'},
         )
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn('--network=none', res.stderr)
+        self.assertIn('Container with --network=none unexpectedly reached the local mirror', res.stderr)
+        self.assertNotIn('smoke test passed', res.stdout)
+        calls = log_file.read_text(encoding='utf-8')
+        self.assertIn('rm --force --ignore --time 5 cid-mock-123', calls)
+
+    def test_smoke_dnf_mirror_fails_when_network_none_probe_fails_without_connection_error(self):
+        port, _ = self.start_mock_mirror({'/mirror/rocky9/baseos/repodata/repomd.xml'})
+        fake_bin, log_file = self.make_fake_podman(image_exists=True, netnone='other')
+        res = self.run_smoke(
+            fake_bin=fake_bin,
+            extra_env={'ROCKY9_MIRROR_BASE': f'http://127.0.0.1:{port}/mirror'},
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn('isolation probe failed without a connection error (status 125)', res.stderr)
+        self.assertIn('the container name is already in use', res.stderr)
+        self.assertNotIn('smoke test passed', res.stdout)
         calls = log_file.read_text(encoding='utf-8')
         self.assertIn('rm --force --ignore --time 5 cid-mock-123', calls)
 
@@ -793,6 +827,7 @@ class ReadmeTests(unittest.TestCase):
             'http://127.0.0.1:18081/mirror/rocky9/extras/',
             'gpgcheck=1',
             'RPM-GPG-KEY-Rocky-9',
+            '--setopt=m-baseos.skip_if_unavailable=False --setopt=m-app.skip_if_unavailable=False',
             '/toolchains/toolchains.md',
             'tests/smoke-systemd.sh',
             'tests/smoke-dnf-mirror.sh',
