@@ -1,0 +1,1 @@
+{"name": "rocky9-systemd-toolchain", "smoke": ["tests/smoke-systemd.sh"]}

@@ -13,3 +13,7 @@ First stable release. Pinned components:
 
 - Rocky Linux 9 `ubi-init` image (digest-pinned per architecture)
 - Rocky Linux 9 DNF mirror profile
+
+### Release process
+
+- Published as a GitHub Release with reproducible source archives, `SHA256SUMS` and build provenance attestations, gated by kit CI and the operator smoke record `release-smoke.json` (x86_64 and aarch64).
