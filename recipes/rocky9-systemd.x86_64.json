@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "default": false,
   "images": [
-    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086"
+    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:3e35859042c5fd4a408d5b67c7ac4908a341530f96a5cc5798a199146e422424"
   ],
   "registries": [
     "rocky9"
@@ -17,7 +17,7 @@
     "--pull=never",
     "--entrypoint",
     "/bin/sh",
-    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086",
+    "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:3e35859042c5fd4a408d5b67c7ac4908a341530f96a5cc5798a199146e422424",
     "-ec",
     ". /etc/os-release; test \"$ID\" = rocky; test \"${VERSION_ID%%.*}\" = 9; test -x /sbin/init; systemctl --version"
   ],

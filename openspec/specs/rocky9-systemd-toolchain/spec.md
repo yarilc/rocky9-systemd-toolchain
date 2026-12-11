@@ -27,7 +27,7 @@ The project SHALL publish image-only schema 2 recipes `recipes/rocky9-systemd.x8
 
 #### Scenario: ARM64 recipe pins aarch64 Rocky Linux 9 init image
 - **WHEN** an operator or test loads `recipes/rocky9-systemd.aarch64.json` under sandbox toolchain policy
-- **THEN** it conforms to schema 2 with `default: false`, `registries: ["rocky9"]`, the pinned `aarch64` `rockylinux:9-ubi-init` digest (`sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052`), and notes under 300 characters referencing `--hull-mirror add <file>`
+- **THEN** it conforms to schema 2 with `default: false`, `registries: ["rocky9"]`, the pinned `aarch64` `rockylinux:9-ubi-init` digest (`sha256:3ac11d4ef36789caa30419afb95d03ee90f6b23d34d72e6d0ad5c829b49fa117`), and notes under 300 characters referencing `--hull-mirror add <file>`
 
 ### Requirement: Install the recipe in the operator's configuration directory
 `build.sh` (Linux, WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1/7) SHALL install the architecture-matched recipe and mirror profile atomically without pulling or building images. Both SHALL support `--arch`/`-Arch` (auto-detected and normalized), `--recipe-dir`/`-RecipeDir`, `--mirror-name`/`-MirrorName`, `--mirror-default`/`-MirrorDefault`, and `0700` private permissions with `trusted()` validation on Unix.

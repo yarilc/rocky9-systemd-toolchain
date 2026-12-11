@@ -20,11 +20,11 @@ MIRROR_PROFILE = ROOT / 'mirrors/rocky9.x86_64.json'
 MIRROR_ARM64_PROFILE = ROOT / 'mirrors/rocky9.aarch64.json'
 PINNED_IMAGE = (
     'docker.io/rockylinux/rockylinux:9-ubi-init'
-    '@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086'
+    '@sha256:3e35859042c5fd4a408d5b67c7ac4908a341530f96a5cc5798a199146e422424'
 )
 PINNED_ARM64_IMAGE = (
     'docker.io/rockylinux/rockylinux:9-ubi-init'
-    '@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052'
+    '@sha256:3ac11d4ef36789caa30419afb95d03ee90f6b23d34d72e6d0ad5c829b49fa117'
 )
 EXPECTED_UPSTREAMS = [
     {
