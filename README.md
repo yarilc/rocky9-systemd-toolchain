@@ -36,8 +36,17 @@ by the script as shown.
 `--hull-mirror add` refuse files inside the directory they run from, or
 inside that directory's parent when setup saved the worktree scope. The output
 directory sits under your home directory, so the printed commands first enter
-the kit directory, or the kit's `tests` directory when the kit sits directly in
-your home directory.
+the kit directory.
+
+### Releases
+
+Install the kit from its [GitHub Releases](https://github.com/yarilc/rocky9-systemd-toolchain/releases), not from a clone: `main` can hold changes that no release has smoke-tested yet. Each release publishes the kit in two formats, `rocky9-systemd-toolchain-vX.Y.Z.tar.gz` and `rocky9-systemd-toolchain-vX.Y.Z.zip`, with `SHA256SUMS` and a build provenance attestation for each archive. The archive holds everything the operator steps below use; tests, planning files and CI configuration stay in the repository.
+
+The steps below install version `1.0.0`, the version of this README. Before you run the archive's files, verify both:
+- **Checksum:** detects a damaged or incomplete download.
+- **Attestation:** `gh attestation verify` checks, with the [GitHub CLI](https://cli.github.com/), that the archive was built by this repository's release workflow. If you cannot install the GitHub CLI, the checksum alone still detects a damaged download, but it does not prove where the archive came from.
+
+Each archive extracts into its own versioned directory, such as `rocky9-systemd-toolchain-v1.0.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
 
 ### Linux and WSL
 
@@ -58,7 +67,7 @@ Prerequisites:
   standalone WSL2, ensure `[boot]` has `systemd=true` in `/etc/wsl.conf`); if
   the host is ineligible, session launch announces `systemd containers and
   explicit limits for nested containers are unavailable`;
-- on standalone WSL2, keep this checkout and the recipe directory on the native
+- on standalone WSL2, keep the kit and the recipe directory on the native
   WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c`
   (`drvfs`) for Unix permissions, performance, and LF line endings;
 - private `0700` directory ancestors for the output directory (not writable by
@@ -72,11 +81,24 @@ Prerequisites:
   `dl.rockylinux.org` during optional mirror verification (behind a
   TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
 
+#### Install from a release
+
+Download the release into `~/kits`, verify it and extract it:
+
+```bash
+mkdir -p ~/kits && cd ~/kits
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/rocky9-systemd-toolchain-v1.0.0.tar.gz
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/SHA256SUMS
+grep ' rocky9-systemd-toolchain-v1.0.0.tar.gz$' SHA256SUMS | sha256sum -c -
+gh attestation verify rocky9-systemd-toolchain-v1.0.0.tar.gz --repo yarilc/rocky9-systemd-toolchain \
+  --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
+tar -xzf rocky9-systemd-toolchain-v1.0.0.tar.gz
+```
+
 Install the recipe and companion mirror profile as your own user, not root:
 
 ```bash
-git clone https://github.com/yarilc/rocky9-systemd-toolchain.git ~/kits/rocky9-systemd-toolchain
-cd ~/kits/rocky9-systemd-toolchain
+cd ~/kits/rocky9-systemd-toolchain-v1.0.0
 ./build.sh
 ```
 
@@ -90,15 +112,15 @@ atomically. Useful options:
 - `--mirror-default`: set `"default": true` on the installed mirror profile (default `false`);
 - `--no-register-hint`: omit installed paths and registration commands.
 
-With the clone above, `./build.sh` prints two separate registration blocks (run
-the exact commands that `./build.sh` prints for your checkout):
+With the kit in `~/kits/rocky9-systemd-toolchain-v1.0.0`, `./build.sh` prints two separate registration
+blocks (run the exact commands that `./build.sh` prints for your kit directory):
 
 ```bash
 # 1. Register the Rocky Linux 9 systemd image toolchain:
-cd /home/me/kits/rocky9-systemd-toolchain && hull-core --hull-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json
+cd /home/me/kits/rocky9-systemd-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json
 
 # 2. Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):
-cd /home/me/kits/rocky9-systemd-toolchain && hull-core --hull-mirror add /home/me/.config/rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json
+cd /home/me/kits/rocky9-systemd-toolchain-v1.0.0 && hull-core --hull-mirror add /home/me/.config/rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json
 hull-core --hull-mirror verify rocky9
 ```
 
@@ -138,19 +160,38 @@ Prerequisites:
   sandbox wrapper (`--hull-setup`), for registration;
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
-- this checkout and the recipe directory on a local Windows drive letter;
+- the kit and the recipe directory on a local Windows drive letter;
 - network access to Docker Hub from the machine during toolchain registration,
   and to `dl.rockylinux.org` during optional mirror verification (on a network
   that re-signs TLS, import Windows certificates once with
   `podman machine stop`, `podman machine set --import-native-ca`,
   `podman machine start`).
 
-From PowerShell, in this checkout on a local drive, install the recipe and
-companion mirror profile:
+#### Install from a release
+
+From PowerShell, download the release into `C:\Kits`, compare the archive with its `SHA256SUMS` line, verify its attestation and extract it:
 
 ```powershell
-git clone https://github.com/yarilc/rocky9-systemd-toolchain.git C:\Kits\rocky9-systemd-toolchain
-cd C:\Kits\rocky9-systemd-toolchain
+New-Item -ItemType Directory -Force -Path C:\Kits | Out-Null
+Set-Location -LiteralPath C:\Kits
+Invoke-WebRequest -UseBasicParsing -OutFile rocky9-systemd-toolchain-v1.0.0.zip -Uri https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/rocky9-systemd-toolchain-v1.0.0.zip
+Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/SHA256SUMS
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath rocky9-systemd-toolchain-v1.0.0.zip).Hash.ToLowerInvariant()
+if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  rocky9-systemd-toolchain-v1.0.0.zip" })) { throw 'rocky9-systemd-toolchain-v1.0.0.zip does not match SHA256SUMS' }
+gh attestation verify rocky9-systemd-toolchain-v1.0.0.zip --repo yarilc/rocky9-systemd-toolchain --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
+Expand-Archive -LiteralPath rocky9-systemd-toolchain-v1.0.0.zip -DestinationPath C:\Kits
+```
+
+If you downloaded the archive with a browser instead, Windows marks the extracted scripts as downloaded from the internet and `RemoteSigned` refuses to run them. After verifying the archive, unblock them once:
+
+```powershell
+Get-ChildItem -LiteralPath C:\Kits\rocky9-systemd-toolchain-v1.0.0 -Recurse | Unblock-File
+```
+
+Then install the recipe and companion mirror profile from the extracted directory:
+
+```powershell
+Set-Location -LiteralPath C:\Kits\rocky9-systemd-toolchain-v1.0.0
 .\build.ps1
 ```
 
@@ -160,16 +201,16 @@ cd C:\Kits\rocky9-systemd-toolchain
 Supported parameters: `-Arch` (`x86_64` or `aarch64`), `-RecipeDir` (on a drive
 letter outside the kit), `-MirrorName` (default `rocky9`), `-MirrorDefault`,
 and `-NoRegisterHint`.
-With the clone above, `.\build.ps1` prints two separate registration blocks
+With the kit in `C:\Kits\rocky9-systemd-toolchain-v1.0.0`, `.\build.ps1` prints two separate registration blocks
 (run the exact commands printed by `.\build.ps1`):
 
 ```powershell
 # 1. Register the Rocky Linux 9 systemd image toolchain:
-Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain'
+Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain-v1.0.0'
 hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-systemd-1.0.0.json'
 
 # 2. Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):
-Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain'
+Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain-v1.0.0'
 hull-core --hull-mirror add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-mirror-9-x86_64-1.json'
 hull-core --hull-mirror verify 'rocky9'
 ```
@@ -199,19 +240,32 @@ Prerequisites:
   macOS sandbox wrapper (`--hull-install` / `--hull-setup`) with an engine
   image that supports nested systemd cgroup delegation;
 - Python 3 on macOS (also required by the sandbox wrapper);
-- keep this checkout and `--recipe-dir` under a host path shared with the
-  Podman Machine (such as `~/kits/rocky9-systemd-toolchain` and the default
+- keep the kit and `--recipe-dir` under a host path shared with the
+  Podman Machine (such as `~/kits/rocky9-systemd-toolchain-v1.0.0` and the default
   `~/.config/rocky9-systemd-toolchain`), outside every sandbox workspace;
 - network access to Docker Hub from the Podman Machine during toolchain
   registration, and to `dl.rockylinux.org` during optional mirror verification
   (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`
   and import your CA into the Podman Machine).
 
-From a native macOS terminal:
+#### Install from a release
+
+From a native macOS terminal, download the release into `~/kits`, verify it and extract it (macOS uses `shasum -a 256` for the checksum):
 
 ```bash
-git clone https://github.com/yarilc/rocky9-systemd-toolchain.git ~/kits/rocky9-systemd-toolchain
-cd ~/kits/rocky9-systemd-toolchain
+mkdir -p ~/kits && cd ~/kits
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/rocky9-systemd-toolchain-v1.0.0.tar.gz
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/SHA256SUMS
+grep ' rocky9-systemd-toolchain-v1.0.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+gh attestation verify rocky9-systemd-toolchain-v1.0.0.tar.gz --repo yarilc/rocky9-systemd-toolchain \
+  --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
+tar -xzf rocky9-systemd-toolchain-v1.0.0.tar.gz
+```
+
+Then install the recipe and mirror profile from the extracted directory:
+
+```bash
+cd ~/kits/rocky9-systemd-toolchain-v1.0.0
 ./build.sh
 ```
 
@@ -244,26 +298,19 @@ Use the exact image reference listed under `rocky9-systemd` in `/toolchains/tool
 
 ## Verify systemd in the session (offline)
 
-Start a sandbox session from this checkout (for example `hull-core`,
-`hull-amber`, or `hull-jade`), then verify that `rocky9-systemd`
-is listed in `/toolchains/toolchains.md` and run the offline smoke test with
-Bash, Python 3, and the session's Podman client:
+Check the registered image from the host with any wrapper:
 
 ```bash
-# On the host (Linux, WSL2, or PowerShell), from this checkout:
-hull-core
-
-# Inside the sandbox session:
-grep -A8 '^## rocky9-systemd' /toolchains/toolchains.md
-bash tests/smoke-systemd.sh
+hull-core --hull-toolchain verify rocky9-systemd
 ```
 
-You can also run the smoke test non-interactively with `hull-core -c 'bash tests/smoke-systemd.sh'`.
+Then start a sandbox session from a project directory (for example with
+`hull-core`, `hull-amber`, or `hull-jade`) and check that `rocky9-systemd` is
+listed in `/toolchains/toolchains.md`:
 
-The offline smoke test starts the image with `--network=none`, verifies that
-systemd is PID 1, waits for systemd to reach `running` or `degraded`, and
-checks that a transient service starts and writes to the journal. It removes
-its container on exit and prints the failed step if a check fails.
+```bash
+grep -A8 '^## rocky9-systemd' /toolchains/toolchains.md
+```
 
 For end-to-end service tests, set `image` to the pinned reference from
 `/toolchains/toolchains.md` and start a disposable target:
@@ -280,6 +327,20 @@ podman exec "$target" timeout 120 sh -c '
 # Run the service tests with podman exec "$target" ...
 podman stop "$target"
 ```
+
+## Upgrading and rolling back
+
+- **Upgrading:** install the new release next to the current one, as in your
+  platform's section, for example into `~/kits/rocky9-systemd-toolchain-vX.Y.Z/` or
+  `C:\Kits\rocky9-systemd-toolchain-vX.Y.Z\`. Run its `./build.sh` or `.\build.ps1` and the
+  printed commands: the new toolchain version replaces `rocky9-systemd`, and a
+  new mirror profile revision replaces `rocky9`. Close running sessions that
+  have a container engine before replacing an image toolchain. Keep the
+  previous directory until you no longer need to roll back, then delete it with
+  its archive.
+- **Rolling back:** in the previous version's directory, run `./build.sh` or
+  `.\build.ps1` again with the same options, then its printed commands. This
+  registers the previous recipe again.
 
 ## Use DNF through the Rocky Linux 9 dependency mirror
 
@@ -334,7 +395,39 @@ same `dnf` flags inside a `Containerfile` built with
 `--repofrompath='m-extras,http://127.0.0.1:18081/mirror/rocky9/extras/'` when a
 package requires the `extras` repository.
 
-### Verify DNF through the mirror in a session
+## Maintainers: working from a clone
+
+Kit maintainers work from a clone of `main`, which can hold unreleased changes:
+
+```bash
+git clone https://github.com/yarilc/rocky9-systemd-toolchain.git ~/kits/rocky9-systemd-toolchain
+cd ~/kits/rocky9-systemd-toolchain
+```
+
+Update the clone with `git pull`. Build and register from the clone as an operator does from a release. If the kit is cloned directly inside `~` (`~/rocky9-systemd-toolchain`), the printed commands enter the kit's `tests` directory so that `add` passes the location check even with worktree scope enabled.
+
+### Session smoke tests
+
+Start a sandbox session from the clone and run the offline smoke test with Bash, Python 3, and the session's Podman client:
+
+```bash
+# On the host (Linux, WSL2, or PowerShell), from the clone:
+hull-core
+
+# Inside the sandbox session:
+grep -A8 '^## rocky9-systemd' /toolchains/toolchains.md
+bash tests/smoke-systemd.sh
+```
+
+You can also run the smoke test non-interactively with `hull-core -c 'bash tests/smoke-systemd.sh'`.
+
+The offline smoke test starts the image with `--network=none`, verifies that
+systemd is PID 1, waits for systemd to reach `running` or `degraded`, and
+checks that a transient service starts and writes to the journal. It removes
+its container on exit and prints the failed step if a check fails.
+
+
+### DNF mirror smoke test
 
 With `rocky9-systemd` registered and `rocky9` active in a `mirror` or
 `provider` session, run the mirror smoke test (defaults to installing `tree`;
@@ -353,7 +446,7 @@ installs the package with `gpgcheck=1` and `RPM-GPG-KEY-Rocky-9` inside a
 disposable container, verifies `--network=none` cannot reach the mirror, and
 removes its containers on exit.
 
-## Host unit tests
+### Host unit tests
 
 Run the installer and schema test suites on the host (no network or container
 pulls required):
@@ -370,21 +463,9 @@ pulls required):
   pwsh -NoProfile -File tests/build_ps1_tests.ps1
   ```
 
-## Releases
+### Releasing
 
-Each kit version is published as a GitHub Release of
-[`yarilc/rocky9-systemd-toolchain`](https://github.com/yarilc/rocky9-systemd-toolchain/releases) with a source
-archive in two formats (`rocky9-systemd-toolchain-vX.Y.Z.tar.gz` and `.zip`), `SHA256SUMS` and
-a build provenance attestation for each file. Download the archive and
-`SHA256SUMS`, then verify them before use:
-
-```bash
-sha256sum -c --ignore-missing SHA256SUMS
-gh attestation verify rocky9-systemd-toolchain-vX.Y.Z.tar.gz --repo yarilc/rocky9-systemd-toolchain
-```
-
-The archive holds the files an operator needs to build and register the
-toolchain; tests, planning files and CI configuration stay in the repository.
+A release bumps `VERSION` and updates this README's release names, download paths and printed examples to the new version in the same commit: the release packaging refuses a README that names another version.
 
 Before a version is tagged, an operator runs the offline smoke tests
 (`tests/smoke-systemd.sh`) in Hull sessions on x86_64 and on aarch64 and records both runs in
