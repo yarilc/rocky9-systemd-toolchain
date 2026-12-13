@@ -18,8 +18,8 @@ A Rocky Linux 9 init image for end-to-end tests that manage systemd services in 
 
 ## Operators
 
-Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`,
-`hull-slate`, `hull-quartz`, or `hull-cobalt`) shares one
+Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`,
+`hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one
 host toolchain library and one host dependency mirror library. `build.sh`
 (Linux, standalone WSL2, and macOS) and `build.ps1` (Windows PowerShell 5.1 and
 PowerShell 7) install the architecture-matched `rocky9-systemd-1.0.0.json` and
@@ -192,14 +192,12 @@ profile again.
 
 Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple
 Silicon (`arm64` / `aarch64`) when running Podman Desktop's Linux Podman
-Machine with a `hull-ref-1+` managed sandbox command (`hull-ref-1+`
-required for SELinux-enforcing Podman Machine Linux guests).
+Machine with a managed sandbox command.
 
 Prerequisites:
 - a running rootless Podman Machine (`podman machine list`) and a configured
-  macOS sandbox wrapper (`--hull-install` / `--hull-setup`,
-  `hull-ref-1+` recommended) with an engine image that supports nested
-  systemd cgroup delegation;
+  macOS sandbox wrapper (`--hull-install` / `--hull-setup`) with an engine
+  image that supports nested systemd cgroup delegation;
 - Python 3 on macOS (also required by the sandbox wrapper);
 - keep this checkout and `--recipe-dir` under a host path shared with the
   Podman Machine (such as `~/kits/rocky9-systemd-toolchain` and the default

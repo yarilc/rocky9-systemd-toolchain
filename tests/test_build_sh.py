@@ -798,8 +798,7 @@ class ReadmeTests(unittest.TestCase):
             'mirrors/rocky9.aarch64.json',
             'rocky9-mirror-9-x86_64-1.json',
             'rocky9-mirror-9-aarch64-1.json',
-            'hull-ref-1+',
-            'hull-ref-1+',
+            'hull-opal',
             'podman machine ssh',
             './build.sh',
             '.\\build.ps1',
@@ -839,6 +838,7 @@ class ReadmeTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, text)
+        self.assertNotIn('hull-ref-', text)
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 
