@@ -92,7 +92,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** it prints no registration command
 
 ### Requirement: Discover and run the registered image
-`README.md` SHALL cover native Linux (`x86_64` and `aarch64`), standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow, `hull-ref-1+` / `hull-ref-1+`). It SHALL document nested systemd and `0700` prerequisites, `--arch`/`-Arch`, separate optional mirror registration, explicit mirror activation, `dnf` `gpgcheck=1` usage, `/toolchains/toolchains.md` discovery, and both smoke tests.
+`README.md` SHALL cover native Linux (`x86_64` and `aarch64`), standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow). It SHALL document nested systemd and `0700` prerequisites, `--arch`/`-Arch`, separate optional mirror registration, explicit mirror activation, `dnf` `gpgcheck=1` usage, `/toolchains/toolchains.md` discovery, and both smoke tests.
 
 #### Scenario: Use the target in a running session
 - **WHEN** the recipe is added on the host or Podman Machine serving a session that already has a container engine
@@ -104,7 +104,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Operator sets up testing on Apple Silicon macOS from the README
 - **WHEN** an operator reads the macOS section of `README.md`
-- **THEN** it documents running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal (`hull-ref-1+` / `hull-ref-1+`) without manual `podman machine ssh`, `$HOME` path sharing, host CA trust behind proxies, and Podman Machine recreation
+- **THEN** it documents running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal without manual `podman machine ssh`, `$HOME` path sharing, host CA trust behind proxies, and Podman Machine recreation
 
 #### Scenario: README registration commands pass the location check
 - **WHEN** an operator copies a registration example from the README on Linux, WSL, Windows, or macOS
