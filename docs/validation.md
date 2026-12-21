@@ -67,3 +67,47 @@ log.
   reaches 36 hours at `2026-12-21T17:57Z` (161 identical RPMs).
 - Candidate `v1.1.0` packaging and operator smokes on `x86_64` and `aarch64`
   when the user starts the next kit release.
+
+## Release v1.1.0 candidate (2026-12-21)
+
+Release candidate preparation on branch `prepare-v1.1.0` (edit commit
+`82792c1`). The previous pin refresh on `main` (`cf6d70bc8838`) passed hosted
+GitHub Actions `ci.yml` (`verify`, run `50848687416`, attempt 1), including
+the `x86_64` host unit tests.
+
+### Changes
+
+- Bumped `VERSION` from `1.0.0` to `1.1.0`, promoted `## [Unreleased]` in
+  `CHANGELOG.md` to `## [1.1.0] - 2026-12-21` with pinned components, and
+  updated `recipes/rocky9-systemd.{x86_64,aarch64}.json`, `README.md`,
+  `tests/smoke-systemd.sh`, `tests/smoke-dnf-mirror.sh`,
+  `tests/test_build_sh.py`, and `tests/build_ps1_tests.ps1` to `1.1.0`.
+- Updated `openspec/specs/rocky9-systemd-toolchain/spec.md` in place at lines
+  37, 41, and 45 (`rocky9-systemd-1.0.0.json` -> `rocky9-systemd-1.1.0.json`).
+- Left `release-smoke.json` unchanged pending operator smoke runs on `x86_64`
+  and `aarch64` against the merged candidate commit.
+
+### Verification
+
+Unit tests and metadata/packaging checks ran in `Gemini Hydrogen` subagents
+from prepared scripts with separate scratch directories and logs; every result
+was verified directly against its log.
+
+| Check | Result |
+| --- | --- |
+| `package_kit.py --check-version`, `--check-tag v1.1.0`, `--extract-notes 1.1.0`, `--report-smoke` | Pass (`rocky9-systemd-toolchain 1.1.0`, `v1.1.0`; `--report-smoke` notes `release-smoke.json` does not yet record `1.1.0`) |
+| Reproducible packaging dry-run (`v1.1.0` x2 + `sha256sum -c` + `cmp SHA256SUMS`, 10 files) | Pass |
+| `hull-core/setup/toolchains.py load_recipe` on `recipes/rocky9-systemd.{x86_64,aarch64}.json` | Pass (`version: 1.1.0`, pinned Dec 13 digests) |
+| `test_reference_copy.py` (2), `test_release.py` (2, including `test_recipe_versions_match`) | Pass |
+| `test_build_sh.py` | 25 passed; 2 known `aarch64`-host default-arch failures (covered by `x86_64` hosted CI) |
+| `hull-core/tools/shellcheck.sh` (ShellCheck 0.12.0, warning level) | Pass: 0 findings |
+| PSScriptAnalyzer 1.25.0 (0 findings) and `tests/build_ps1_tests.ps1` (PowerShell 7.6.11 on Linux) | Pass: 11 passed, 0 failed |
+| `openspec validate --all --strict`, `legacy-names.py`, CRLF check, `git diff --check`, `privacy.py` | Pass |
+
+### Follow-up
+
+- Merged locally into `main`, awaiting push and hosted CI `verify` on the
+  candidate commit.
+- Operator smoke runs on `x86_64` and `aarch64` (`tests/smoke-systemd.sh`
+  under Hull `v1.2.0`), then record only `release-smoke.json`, push, verify
+  CI, and tag `v1.1.0`.

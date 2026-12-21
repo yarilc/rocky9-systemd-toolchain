@@ -118,7 +118,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
                 recipe = json.loads(path.read_text(encoding='utf-8'))
                 self.assertEqual(recipe['schema'], 2)
                 self.assertEqual(recipe['name'], 'rocky9-systemd')
-                self.assertEqual(recipe['version'], '1.0.0')
+                self.assertEqual(recipe['version'], '1.1.0')
                 self.assertIs(recipe['default'], False)
                 self.assertEqual(recipe['images'], [image])
                 self.assertEqual(recipe['registries'], ['rocky9'])
@@ -213,7 +213,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
         out_dir = home / '.config/rocky9-systemd-toolchain'
-        recipe_out = out_dir / 'rocky9-systemd-1.0.0.json'
+        recipe_out = out_dir / 'rocky9-systemd-1.1.0.json'
         mirror_out = out_dir / 'rocky9-mirror-9-x86_64-1.json'
         self.assertTrue(out_dir.is_dir())
         self.assertEqual(stat.S_IMODE(out_dir.stat().st_mode), 0o700)
@@ -221,7 +221,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(mirror_out.read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(
             sorted(p.name for p in out_dir.iterdir()),
-            ['rocky9-mirror-9-x86_64-1.json', 'rocky9-systemd-1.0.0.json'],
+            ['rocky9-mirror-9-x86_64-1.json', 'rocky9-systemd-1.1.0.json'],
         )
         tc_idx = result.stdout.find('--hull-toolchain add ' + str(recipe_out))
         mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
@@ -237,7 +237,7 @@ class BuildShTests(unittest.TestCase):
                 out_dir = work / f'out-{requested}'
                 result = self.run_build('--arch', requested, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual((out_dir / 'rocky9-systemd-1.0.0.json').read_bytes(), ROCKY9_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'rocky9-systemd-1.1.0.json').read_bytes(), ROCKY9_ARM64_RECIPE.read_bytes())
                 self.assertEqual((out_dir / 'rocky9-mirror-9-aarch64-1.json').read_bytes(), MIRROR_ARM64_PROFILE.read_bytes())
                 self.assertIn('(aarch64;', result.stdout)
                 self.assertEqual(len(list(out_dir.iterdir())), 2)
@@ -263,24 +263,24 @@ class BuildShTests(unittest.TestCase):
         env['XDG_CONFIG_HOME'] = str(xdg)
         result = self.run_build('--arch', 'amd64', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((xdg / 'rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json').is_file())
+        self.assertTrue((xdg / 'rocky9-systemd-toolchain/rocky9-systemd-1.1.0.json').is_file())
         self.assertTrue((xdg / 'rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json').is_file())
 
         spaced = work / "operator's rocky9 dir"
         result = self.run_build('--arch', 'x64', '--recipe-dir', str(spaced), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("operator'\"'\"'s rocky9 dir/rocky9-systemd-1.0.0.json", result.stdout)
+        self.assertIn("operator'\"'\"'s rocky9 dir/rocky9-systemd-1.1.0.json", result.stdout)
         self.assertIn("operator'\"'\"'s rocky9 dir/rocky9-mirror-9-x86_64-1.json", result.stdout)
 
     def test_atomic_reinstall_replaces_both_files(self):
         work = self.require_trusted_work()
         out_dir = work / 'out'
         out_dir.mkdir(mode=0o700)
-        for name in ('rocky9-systemd-1.0.0.json', 'rocky9-mirror-9-x86_64-1.json'):
+        for name in ('rocky9-systemd-1.1.0.json', 'rocky9-mirror-9-x86_64-1.json'):
             (out_dir / name).write_text('{"stale": true}\n', encoding='utf-8')
         result = self.run_build('--arch', 'x86_64', '--recipe-dir', str(out_dir), env=self.base_env(work))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((out_dir / 'rocky9-systemd-1.0.0.json').read_bytes(), ROCKY9_RECIPE.read_bytes())
+        self.assertEqual((out_dir / 'rocky9-systemd-1.1.0.json').read_bytes(), ROCKY9_RECIPE.read_bytes())
         self.assertEqual((out_dir / 'rocky9-mirror-9-x86_64-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 2)
 
@@ -518,8 +518,8 @@ class SandboxCrossValidationTests(unittest.TestCase):
             self.assertEqual(custom_res.returncode, 0, custom_res.stderr)
 
             out_dir = home / '.config/rocky9-systemd-toolchain'
-            recipe_out = out_dir / 'rocky9-systemd-1.0.0.json'
-            arm_recipe_out = arm_out_dir / 'rocky9-systemd-1.0.0.json'
+            recipe_out = out_dir / 'rocky9-systemd-1.1.0.json'
+            arm_recipe_out = arm_out_dir / 'rocky9-systemd-1.1.0.json'
             mirror_out = out_dir / 'rocky9-mirror-9-x86_64-1.json'
             arm_mirror_out = arm_out_dir / 'rocky9-arm64-mirror-9-aarch64-1.json'
             custom_mirror_out = out_dir / 'corporate-rocky9-mirror-9-x86_64-1.json'
@@ -558,7 +558,7 @@ for path, digest_prefix in (
     toolchains.check_recipe_location(path, os.environ)
     recipe = toolchains.load_recipe(path)
     assert recipe['name'] == 'rocky9-systemd'
-    assert recipe['version'] == '1.0.0'
+    assert recipe['version'] == '1.1.0'
     assert recipe['default'] is False
     assert recipe['registries'] == ['rocky9']
     assert digest_prefix in recipe['images'][0]['image']

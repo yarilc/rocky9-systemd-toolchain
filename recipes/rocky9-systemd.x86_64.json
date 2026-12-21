@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "name": "rocky9-systemd",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "default": false,
   "images": [
     "docker.io/rockylinux/rockylinux:9-ubi-init@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d"
