@@ -289,11 +289,11 @@ Use the exact image reference listed under `rocky9-systemd` in `/toolchains/tool
 
 - `x86_64`:
   ```text
-  docker.io/rockylinux/rockylinux:9-ubi-init@sha256:3e35859042c5fd4a408d5b67c7ac4908a341530f96a5cc5798a199146e422424
+  docker.io/rockylinux/rockylinux:9-ubi-init@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d
   ```
 - `aarch64`:
   ```text
-  docker.io/rockylinux/rockylinux:9-ubi-init@sha256:3ac11d4ef36789caa30419afb95d03ee90f6b23d34d72e6d0ad5c829b49fa117
+  docker.io/rockylinux/rockylinux:9-ubi-init@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25
   ```
 
 ## Verify systemd in the session (offline)
@@ -316,7 +316,7 @@ For end-to-end service tests, set `image` to the pinned reference from
 `/toolchains/toolchains.md` and start a disposable target:
 
 ```bash
-image=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:3e35859042c5fd4a408d5b67c7ac4908a341530f96a5cc5798a199146e422424
+image=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d
 target=$(podman run --detach --rm --pull=never --network=none \
     --systemd=always --entrypoint /sbin/init "$image")
 podman exec "$target" timeout 120 sh -c '
@@ -372,7 +372,7 @@ started with `--network=none` remain completely isolated from
 `127.0.0.1:18081`:
 
 ```bash
-image=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:3e35859042c5fd4a408d5b67c7ac4908a341530f96a5cc5798a199146e422424
+image=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d
 target=$(podman run --detach --rm --pull=never --network=host \
     --entrypoint /bin/sh "$image" -c 'sleep 300')
 podman exec "$target" dnf -y --disablerepo='*' \
