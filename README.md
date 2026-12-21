@@ -4,15 +4,15 @@ A Rocky Linux 9 init image for end-to-end tests that manage systemd services in 
 
 ## What this kit provides
 
-- `recipes/rocky9-systemd.x86_64.json` and `recipes/rocky9-systemd.aarch64.json`: schema 2 image-only toolchain recipes (`version: "1.0.0"`, `default: false`, `registries: ["rocky9"]`) pinning `docker.io/rockylinux/rockylinux:9-ubi-init` by architecture-specific OCI digest.
+- `recipes/rocky9-systemd.x86_64.json` and `recipes/rocky9-systemd.aarch64.json`: schema 2 image-only toolchain recipes (`version: "1.1.0"`, `default: false`, `registries: ["rocky9"]`) pinning `docker.io/rockylinux/rockylinux:9-ubi-init` by architecture-specific OCI digest.
 - `mirrors/rocky9.x86_64.json` (`revision: "9-x86_64-1"`) and `mirrors/rocky9.aarch64.json` (`revision: "9-aarch64-1"`): schema 1 public dependency mirror profiles (`name: "rocky9"`, `default: false`) covering Rocky Linux 9 `baseos`, `appstream`, and `extras` on `https://dl.rockylinux.org/pub/rocky/9/`, with no LAN exceptions or credentials.
 
 ## Architecture status
 
 | Target Linux architecture | Recipe | Mirror profile | Status |
 | --- | --- | --- | --- |
-| `x86_64` (`amd64`) | `recipes/rocky9-systemd.x86_64.json` | `mirrors/rocky9.x86_64.json` | Reviewed and pinned (`1.0.0`, `9-x86_64-1`) |
-| `aarch64` (`arm64`) | `recipes/rocky9-systemd.aarch64.json` | `mirrors/rocky9.aarch64.json` | Reviewed and pinned (`1.0.0`, `9-aarch64-1`) |
+| `x86_64` (`amd64`) | `recipes/rocky9-systemd.x86_64.json` | `mirrors/rocky9.x86_64.json` | Reviewed and pinned (`1.1.0`, `9-x86_64-1`) |
+| `aarch64` (`arm64`) | `recipes/rocky9-systemd.aarch64.json` | `mirrors/rocky9.aarch64.json` | Reviewed and pinned (`1.1.0`, `9-aarch64-1`) |
 
 `build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. Unsupported architectures fail cleanly before writing anything and list the available architectures.
 
@@ -22,7 +22,7 @@ Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`,
 `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one
 host toolchain library and one host dependency mirror library. `build.sh`
 (Linux, standalone WSL2, and macOS) and `build.ps1` (Windows PowerShell 5.1 and
-PowerShell 7) install the architecture-matched `rocky9-systemd-1.0.0.json` and
+PowerShell 7) install the architecture-matched `rocky9-systemd-1.1.0.json` and
 `rocky9-mirror-9-<arch>-1.json` (`rocky9-mirror-9-x86_64-1.json` or
 `rocky9-mirror-9-aarch64-1.json`) in your configuration directory, outside every
 session-writable workspace: the wrappers refuse recipe and mirror files inside
@@ -42,11 +42,11 @@ the kit directory.
 
 Install the kit from its [GitHub Releases](https://github.com/yarilc/rocky9-systemd-toolchain/releases), not from a clone: `main` can hold changes that no release has smoke-tested yet. Each release publishes the kit in two formats, `rocky9-systemd-toolchain-vX.Y.Z.tar.gz` and `rocky9-systemd-toolchain-vX.Y.Z.zip`, with `SHA256SUMS` and a build provenance attestation for each archive. The archive holds everything the operator steps below use; tests, planning files and CI configuration stay in the repository.
 
-The steps below install version `1.0.0`, the version of this README. Before you run the archive's files, verify both:
+The steps below install version `1.1.0`, the version of this README. Before you run the archive's files, verify both:
 - **Checksum:** detects a damaged or incomplete download.
 - **Attestation:** `gh attestation verify` checks, with the [GitHub CLI](https://cli.github.com/), that the archive was built by this repository's release workflow. If you cannot install the GitHub CLI, the checksum alone still detects a damaged download, but it does not prove where the archive came from.
 
-Each archive extracts into its own versioned directory, such as `rocky9-systemd-toolchain-v1.0.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
+Each archive extracts into its own versioned directory, such as `rocky9-systemd-toolchain-v1.1.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
 
 ### Linux and WSL
 
@@ -87,24 +87,24 @@ Download the release into `~/kits`, verify it and extract it:
 
 ```bash
 mkdir -p ~/kits && cd ~/kits
-curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/rocky9-systemd-toolchain-v1.0.0.tar.gz
-curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/SHA256SUMS
-grep ' rocky9-systemd-toolchain-v1.0.0.tar.gz$' SHA256SUMS | sha256sum -c -
-gh attestation verify rocky9-systemd-toolchain-v1.0.0.tar.gz --repo yarilc/rocky9-systemd-toolchain \
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.1.0/rocky9-systemd-toolchain-v1.1.0.tar.gz
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.1.0/SHA256SUMS
+grep ' rocky9-systemd-toolchain-v1.1.0.tar.gz$' SHA256SUMS | sha256sum -c -
+gh attestation verify rocky9-systemd-toolchain-v1.1.0.tar.gz --repo yarilc/rocky9-systemd-toolchain \
   --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
-tar -xzf rocky9-systemd-toolchain-v1.0.0.tar.gz
+tar -xzf rocky9-systemd-toolchain-v1.1.0.tar.gz
 ```
 
 Install the recipe and companion mirror profile as your own user, not root:
 
 ```bash
-cd ~/kits/rocky9-systemd-toolchain-v1.0.0
+cd ~/kits/rocky9-systemd-toolchain-v1.1.0
 ./build.sh
 ```
 
 `build.sh` creates `${XDG_CONFIG_HOME:-~/.config}/rocky9-systemd-toolchain`
 with mode `0700` (override with `--recipe-dir DIR` outside the kit) and writes
-both `rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-<arch>-1.json`
+both `rocky9-systemd-1.1.0.json` and `rocky9-mirror-9-<arch>-1.json`
 atomically. Useful options:
 - `--arch x86_64|aarch64`: override architecture auto-detection (`amd64`/`x64` and `arm64` are normalized);
 - `--recipe-dir DIR`: install into a private directory outside the kit;
@@ -112,15 +112,15 @@ atomically. Useful options:
 - `--mirror-default`: set `"default": true` on the installed mirror profile (default `false`);
 - `--no-register-hint`: omit installed paths and registration commands.
 
-With the kit in `~/kits/rocky9-systemd-toolchain-v1.0.0`, `./build.sh` prints two separate registration
+With the kit in `~/kits/rocky9-systemd-toolchain-v1.1.0`, `./build.sh` prints two separate registration
 blocks (run the exact commands that `./build.sh` prints for your kit directory):
 
 ```bash
 # 1. Register the Rocky Linux 9 systemd image toolchain:
-cd /home/me/kits/rocky9-systemd-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.0.0.json
+cd /home/me/kits/rocky9-systemd-toolchain-v1.1.0 && hull-core --hull-toolchain add /home/me/.config/rocky9-systemd-toolchain/rocky9-systemd-1.1.0.json
 
 # 2. Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):
-cd /home/me/kits/rocky9-systemd-toolchain-v1.0.0 && hull-core --hull-mirror add /home/me/.config/rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json
+cd /home/me/kits/rocky9-systemd-toolchain-v1.1.0 && hull-core --hull-mirror add /home/me/.config/rocky9-systemd-toolchain/rocky9-mirror-9-x86_64-1.json
 hull-core --hull-mirror verify rocky9
 ```
 
@@ -174,43 +174,43 @@ From PowerShell, download the release into `C:\Kits`, compare the archive with i
 ```powershell
 New-Item -ItemType Directory -Force -Path C:\Kits | Out-Null
 Set-Location -LiteralPath C:\Kits
-Invoke-WebRequest -UseBasicParsing -OutFile rocky9-systemd-toolchain-v1.0.0.zip -Uri https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/rocky9-systemd-toolchain-v1.0.0.zip
-Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/SHA256SUMS
-$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath rocky9-systemd-toolchain-v1.0.0.zip).Hash.ToLowerInvariant()
-if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  rocky9-systemd-toolchain-v1.0.0.zip" })) { throw 'rocky9-systemd-toolchain-v1.0.0.zip does not match SHA256SUMS' }
-gh attestation verify rocky9-systemd-toolchain-v1.0.0.zip --repo yarilc/rocky9-systemd-toolchain --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
-Expand-Archive -LiteralPath rocky9-systemd-toolchain-v1.0.0.zip -DestinationPath C:\Kits
+Invoke-WebRequest -UseBasicParsing -OutFile rocky9-systemd-toolchain-v1.1.0.zip -Uri https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.1.0/rocky9-systemd-toolchain-v1.1.0.zip
+Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.1.0/SHA256SUMS
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath rocky9-systemd-toolchain-v1.1.0.zip).Hash.ToLowerInvariant()
+if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  rocky9-systemd-toolchain-v1.1.0.zip" })) { throw 'rocky9-systemd-toolchain-v1.1.0.zip does not match SHA256SUMS' }
+gh attestation verify rocky9-systemd-toolchain-v1.1.0.zip --repo yarilc/rocky9-systemd-toolchain --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
+Expand-Archive -LiteralPath rocky9-systemd-toolchain-v1.1.0.zip -DestinationPath C:\Kits
 ```
 
 If you downloaded the archive with a browser instead, Windows marks the extracted scripts as downloaded from the internet and `RemoteSigned` refuses to run them. After verifying the archive, unblock them once:
 
 ```powershell
-Get-ChildItem -LiteralPath C:\Kits\rocky9-systemd-toolchain-v1.0.0 -Recurse | Unblock-File
+Get-ChildItem -LiteralPath C:\Kits\rocky9-systemd-toolchain-v1.1.0 -Recurse | Unblock-File
 ```
 
 Then install the recipe and companion mirror profile from the extracted directory:
 
 ```powershell
-Set-Location -LiteralPath C:\Kits\rocky9-systemd-toolchain-v1.0.0
+Set-Location -LiteralPath C:\Kits\rocky9-systemd-toolchain-v1.1.0
 .\build.ps1
 ```
 
-`build.ps1` writes both `rocky9-systemd-1.0.0.json` and
+`build.ps1` writes both `rocky9-systemd-1.1.0.json` and
 `rocky9-mirror-9-<arch>-1.json` (LF, UTF-8 without BOM) atomically under
 `%LOCALAPPDATA%\rocky9-systemd-toolchain` without using the Podman Machine.
 Supported parameters: `-Arch` (`x86_64` or `aarch64`), `-RecipeDir` (on a drive
 letter outside the kit), `-MirrorName` (default `rocky9`), `-MirrorDefault`,
 and `-NoRegisterHint`.
-With the kit in `C:\Kits\rocky9-systemd-toolchain-v1.0.0`, `.\build.ps1` prints two separate registration blocks
+With the kit in `C:\Kits\rocky9-systemd-toolchain-v1.1.0`, `.\build.ps1` prints two separate registration blocks
 (run the exact commands printed by `.\build.ps1`):
 
 ```powershell
 # 1. Register the Rocky Linux 9 systemd image toolchain:
-Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain-v1.0.0'
-hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-systemd-1.0.0.json'
+Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain-v1.1.0'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-systemd-1.1.0.json'
 
 # 2. Optionally register and verify the Rocky Linux 9 RPM mirror profile (for mirror or provider mode):
-Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain-v1.0.0'
+Set-Location -LiteralPath 'C:\Kits\rocky9-systemd-toolchain-v1.1.0'
 hull-core --hull-mirror add 'C:\Users\me\AppData\Local\rocky9-systemd-toolchain\rocky9-mirror-9-x86_64-1.json'
 hull-core --hull-mirror verify 'rocky9'
 ```
@@ -241,7 +241,7 @@ Prerequisites:
   image that supports nested systemd cgroup delegation;
 - Python 3 on macOS (also required by the sandbox wrapper);
 - keep the kit and `--recipe-dir` under a host path shared with the
-  Podman Machine (such as `~/kits/rocky9-systemd-toolchain-v1.0.0` and the default
+  Podman Machine (such as `~/kits/rocky9-systemd-toolchain-v1.1.0` and the default
   `~/.config/rocky9-systemd-toolchain`), outside every sandbox workspace;
 - network access to Docker Hub from the Podman Machine during toolchain
   registration, and to `dl.rockylinux.org` during optional mirror verification
@@ -254,24 +254,24 @@ From a native macOS terminal, download the release into `~/kits`, verify it and 
 
 ```bash
 mkdir -p ~/kits && cd ~/kits
-curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/rocky9-systemd-toolchain-v1.0.0.tar.gz
-curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.0.0/SHA256SUMS
-grep ' rocky9-systemd-toolchain-v1.0.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
-gh attestation verify rocky9-systemd-toolchain-v1.0.0.tar.gz --repo yarilc/rocky9-systemd-toolchain \
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.1.0/rocky9-systemd-toolchain-v1.1.0.tar.gz
+curl -fLO https://github.com/yarilc/rocky9-systemd-toolchain/releases/download/v1.1.0/SHA256SUMS
+grep ' rocky9-systemd-toolchain-v1.1.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+gh attestation verify rocky9-systemd-toolchain-v1.1.0.tar.gz --repo yarilc/rocky9-systemd-toolchain \
   --signer-workflow yarilc/rocky9-systemd-toolchain/.github/workflows/release.yml
-tar -xzf rocky9-systemd-toolchain-v1.0.0.tar.gz
+tar -xzf rocky9-systemd-toolchain-v1.1.0.tar.gz
 ```
 
 Then install the recipe and mirror profile from the extracted directory:
 
 ```bash
-cd ~/kits/rocky9-systemd-toolchain-v1.0.0
+cd ~/kits/rocky9-systemd-toolchain-v1.1.0
 ./build.sh
 ```
 
 `build.sh` automatically normalizes `arm64` to `aarch64`, selects
 `recipes/rocky9-systemd.aarch64.json` and `mirrors/rocky9.aarch64.json`, writes
-`rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-aarch64-1.json` under
+`rocky9-systemd-1.1.0.json` and `rocky9-mirror-9-aarch64-1.json` under
 `~/.config/rocky9-systemd-toolchain` (mode `0700`), and prints the exact
 commands to run directly from your macOS terminal — no manual
 `podman machine ssh` is required. Run the printed `--hull-toolchain add`

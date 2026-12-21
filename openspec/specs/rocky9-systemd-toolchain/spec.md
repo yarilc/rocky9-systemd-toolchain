@@ -34,15 +34,15 @@ The project SHALL publish image-only schema 2 recipes `recipes/rocky9-systemd.x8
 
 #### Scenario: Install on native Linux or standalone WSL2
 - **WHEN** an operator runs `./build.sh` as their own user on `x86_64`, with `XDG_CONFIG_HOME` unset
-- **THEN** `~/.config/rocky9-systemd-toolchain` exists with mode `0700`, holds exact byte copies `rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-x86_64-1.json`, and holds no temporary file
+- **THEN** `~/.config/rocky9-systemd-toolchain` exists with mode `0700`, holds exact byte copies `rocky9-systemd-1.1.0.json` and `rocky9-mirror-9-x86_64-1.json`, and holds no temporary file
 
 #### Scenario: Install aarch64 recipe and mirror profile
 - **WHEN** a non-root operator runs `./build.sh --arch aarch64` or `--arch arm64` (or runs natively on `arm64`/`aarch64`, or `.\build.ps1 -Arch aarch64` / `-Arch arm64`)
-- **THEN** the output directory holds exact byte copies of `recipes/rocky9-systemd.aarch64.json` as `rocky9-systemd-1.0.0.json` and `mirrors/rocky9.aarch64.json` as `rocky9-mirror-9-aarch64-1.json`, and holds no temporary file
+- **THEN** the output directory holds exact byte copies of `recipes/rocky9-systemd.aarch64.json` as `rocky9-systemd-1.1.0.json` and `mirrors/rocky9.aarch64.json` as `rocky9-mirror-9-aarch64-1.json`, and holds no temporary file
 
 #### Scenario: Install on Windows
 - **WHEN** an operator runs `.\build.ps1` on `x86_64` from Windows PowerShell 5.1 or PowerShell 7, with the kit on a local drive
-- **THEN** `%LOCALAPPDATA%\rocky9-systemd-toolchain` holds exact byte copies `rocky9-systemd-1.0.0.json` and `rocky9-mirror-9-x86_64-1.json` (LF, UTF-8 without BOM), without using the Podman machine
+- **THEN** `%LOCALAPPDATA%\rocky9-systemd-toolchain` holds exact byte copies `rocky9-systemd-1.1.0.json` and `rocky9-mirror-9-x86_64-1.json` (LF, UTF-8 without BOM), without using the Podman machine
 
 #### Scenario: Custom mirror name and default flag
 - **WHEN** an operator passes `--mirror-name corporate-rocky9 --mirror-default` (or PowerShell equivalents)

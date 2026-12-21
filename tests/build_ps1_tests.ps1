@@ -115,7 +115,7 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     $outDir = Join-Path $localAppData 'rocky9-systemd-toolchain'
-    $recipeOut = Join-Path $outDir 'rocky9-systemd-1.0.0.json'
+    $recipeOut = Join-Path $outDir 'rocky9-systemd-1.1.0.json'
     $mirrorOut = Join-Path $outDir 'rocky9-mirror-9-x86_64-1.json'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($recipeOut)) $expectedRecipe 'recipe bytes differ'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($mirrorOut)) $expectedMirror 'mirror bytes differ'
@@ -135,7 +135,7 @@ Invoke-TestCase 'aarch64 and arm64 install exact aarch64 recipe and mirror profi
         $outDir = Join-Path $work ('out-' + $requested)
         $r = Invoke-BuildScript $buildScript ('-Arch ' + $requested + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
         Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ' for ' + $requested + ': ' + $r.Stderr)
-        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-systemd-1.0.0.json'))) $expectedArm64Recipe ('aarch64 recipe bytes differ for ' + $requested)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-systemd-1.1.0.json'))) $expectedArm64Recipe ('aarch64 recipe bytes differ for ' + $requested)
         Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-mirror-9-aarch64-1.json'))) $expectedArm64Mirror ('aarch64 mirror bytes differ for ' + $requested)
         Confirm-Condition ($r.Stdout.Contains('(aarch64;')) ('missing aarch64 in stdout: ' + $r.Stdout)
         $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
@@ -147,7 +147,7 @@ Invoke-TestCase 'Windows recipes are published read-only, also over a read-only 
     param($work)
     $outDir = Join-Path $work 'out'
     [void][IO.Directory]::CreateDirectory($outDir)
-    $recipes = @('rocky9-systemd-1.0.0.json')
+    $recipes = @('rocky9-systemd-1.1.0.json')
     foreach ($name in $recipes) {
         $path = Join-Path $outDir $name
         [IO.File]::WriteAllText($path, '{"stale": true}')
@@ -185,7 +185,7 @@ Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
     $outDir = Join-Path $work "operator's rocky9 dir"
     $r = Invoke-BuildScript $buildScript ('-Arch amd64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rocky9-systemd-1.0.0.json') -PathType Leaf) 'recipe missing'
+    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rocky9-systemd-1.1.0.json') -PathType Leaf) 'recipe missing'
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rocky9-mirror-9-x86_64-1.json') -PathType Leaf) 'mirror missing'
     Confirm-Condition ($r.Stdout.Contains("operator''s rocky9 dir")) ('apostrophe not doubled: ' + $r.Stdout)
 }
@@ -194,12 +194,12 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
     param($work)
     $outDir = Join-Path $work 'out'
     [void][IO.Directory]::CreateDirectory($outDir)
-    foreach ($name in @('rocky9-systemd-1.0.0.json', 'rocky9-mirror-9-x86_64-1.json')) {
+    foreach ($name in @('rocky9-systemd-1.1.0.json', 'rocky9-mirror-9-x86_64-1.json')) {
         [IO.File]::WriteAllText((Join-Path $outDir $name), '{"stale": true}')
     }
     $r = Invoke-BuildScript $buildScript ('-Arch x64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-systemd-1.0.0.json'))) $expectedRecipe 'recipe stale'
+    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-systemd-1.1.0.json'))) $expectedRecipe 'recipe stale'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rocky9-mirror-9-x86_64-1.json'))) $expectedMirror 'mirror stale'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
     Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
@@ -246,7 +246,7 @@ Invoke-TestCase 'Kit cloned directly under home parent uses tests directory for 
 Invoke-TestCase 'Kit placed directly under home without tests directory is refused before writing' {
     param($work)
     $fakeHome = Join-Path $work 'home'
-    $kitCopy = Join-Path $fakeHome 'rocky9-systemd-toolchain-v1.0.0'
+    $kitCopy = Join-Path $fakeHome 'rocky9-systemd-toolchain-v1.1.0'
     $recipesCopy = Join-Path $kitCopy 'recipes'
     $mirrorsCopy = Join-Path $kitCopy 'mirrors'
     [void][IO.Directory]::CreateDirectory($recipesCopy)
