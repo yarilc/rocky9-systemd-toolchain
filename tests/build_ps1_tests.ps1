@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 
 $kit = Split-Path -Parent $PSScriptRoot
 $buildScript = Join-Path $kit 'build.ps1'
+# The Hull wrappers that the registration hint names, as in build.sh and README.md.
+$expectedWrappers = 'hull-core, hull-amber, hull-cobalt, hull-jade, hull-opal, hull-quartz or hull-slate'
 $rocky9Recipe = Join-Path (Join-Path $kit 'recipes') 'rocky9-systemd.x86_64.json'
 $rocky9Arm64Recipe = Join-Path (Join-Path $kit 'recipes') 'rocky9-systemd.aarch64.json'
 $mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'rocky9.x86_64.json'
@@ -114,6 +116,7 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     $localAppData = Join-Path $work 'LocalAppData'
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
+    Confirm-Condition ($r.Stdout.Contains('any sandbox wrapper (' + $expectedWrappers + ')')) 'registration hint does not name all seven Hull wrappers'
     $outDir = Join-Path $localAppData 'rocky9-systemd-toolchain'
     $recipeOut = Join-Path $outDir 'rocky9-systemd-1.1.0.json'
     $mirrorOut = Join-Path $outDir 'rocky9-mirror-9-x86_64-1.json'

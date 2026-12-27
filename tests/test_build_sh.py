@@ -4,6 +4,7 @@ import http.server
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -16,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 KIT = 'rocky9-systemd-toolchain'
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
 MAINTAINERS = '\n## Maintainers: working from a clone\n'
+# The Hull wrappers that the registration hint of both build scripts names.
+WRAPPERS = 'hull-core, hull-amber, hull-cobalt, hull-jade, hull-opal, hull-quartz or hull-slate'
 BUILD_SH = ROOT / 'build.sh'
 ROCKY9_RECIPE = ROOT / 'recipes/rocky9-systemd.x86_64.json'
 ROCKY9_ARM64_RECIPE = ROOT / 'recipes/rocky9-systemd.aarch64.json'
@@ -211,6 +214,7 @@ class BuildShTests(unittest.TestCase):
         home.mkdir(mode=0o700)
         result = self.run_build('--arch', 'x86_64', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'Register the toolchain with any sandbox wrapper ({WRAPPERS})', result.stdout)
 
         out_dir = home / '.config/rocky9-systemd-toolchain'
         recipe_out = out_dir / 'rocky9-systemd-1.1.0.json'
@@ -863,6 +867,36 @@ class ReadmeTests(unittest.TestCase):
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 
+
+    def test_readme_names_the_hull_machine_and_describes_recreation(self):
+        text = (ROOT / 'README.md').read_text(encoding='utf-8')
+        def section(heading):
+            start = text.index(heading + '\n')
+            match = re.search(r'^(?:##|###) ', text[start + len(heading) + 1:], re.M)
+            end = start + len(heading) + 1 + match.start() if match else len(text)
+            return text[start:end]
+        operators = section('## Operators')
+        windows = section('### Windows (Podman Machine)')
+        macos = section('### macOS (Apple Silicon Podman Machine)')
+        with self.subTest(section='Operators'):
+            self.assertIn('mirror profiles and saved recipes stay on the host',
+                          ' '.join(operators.split()))
+        for expected in ('podman machine stop hull',
+                         'podman machine set hull --import-native-ca',
+                         'podman machine start hull',
+                         '%USERPROFILE%\\.config\\hull\\shared\\mirrors\\',
+                         '%USERPROFILE%\\.config\\hull\\shared\\toolchains\\',
+                         'hull-core --hull-toolchain restore'):
+            with self.subTest(section='Windows', expected=expected):
+                self.assertIn(expected, windows)
+        for expected in ('~/.config/hull/shared/mirrors/',
+                         '~/.config/hull/shared/toolchains/',
+                         'hull-core --hull-toolchain restore'):
+            with self.subTest(section='macOS', expected=expected):
+                self.assertIn(expected, macos)
+        with self.subTest(section='README'):
+            self.assertNotIn('its toolchain and mirror libraries are', text)
+            self.assertNotRegex(text, r'podman machine (?:stop|start|set)(?! hull\b)')
 
     def test_readme_installs_the_release_of_version(self):
         text = (ROOT / 'README.md').read_text(encoding='utf-8')

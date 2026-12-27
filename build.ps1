@@ -46,7 +46,7 @@ $ErrorActionPreference = 'Stop'
 $Tool = 'rocky9-systemd'
 $DefaultMirrorName = 'rocky9'
 $MaxProfileBytes = 65536
-$Wrappers = 'hull-core, hull-amber, hull-jade, hull-slate, hull-quartz or hull-cobalt'
+$Wrappers = 'hull-core, hull-amber, hull-cobalt, hull-jade, hull-opal, hull-quartz or hull-slate'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Exit-Build([string]$Message) {
