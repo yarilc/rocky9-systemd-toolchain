@@ -20,7 +20,10 @@ A Rocky Linux 9 init image for end-to-end tests that manage systemd services in 
 
 Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`,
 `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one
-host toolchain library and one host dependency mirror library. `build.sh`
+toolchain library and one dependency mirror library. On native Linux and
+standalone WSL2 both are on the host; through the Windows or macOS Podman
+Machine the toolchains are inside the machine, while mirror profiles and saved
+recipes stay on the host. `build.sh`
 (Linux, standalone WSL2, and macOS) and `build.ps1` (Windows PowerShell 5.1 and
 PowerShell 7) install the architecture-matched `rocky9-systemd-1.1.0.json` and
 `rocky9-mirror-9-<arch>-1.json` (`rocky9-mirror-9-x86_64-1.json` or
@@ -163,9 +166,11 @@ Prerequisites:
 - the kit and the recipe directory on a local Windows drive letter;
 - network access to Docker Hub from the machine during toolchain registration,
   and to `dl.rockylinux.org` during optional mirror verification (on a network
-  that re-signs TLS, import Windows certificates once with
-  `podman machine stop`, `podman machine set --import-native-ca`,
-  `podman machine start`).
+  that re-signs TLS, enable host CA trust in `--hull-install` / `--hull-setup`,
+  which imports the Windows certificates into the `hull` machine with Podman
+  6.0+, or import them once while no sandbox session is running with
+  `podman machine stop hull`, `podman machine set hull --import-native-ca` and
+  `podman machine start hull`).
 
 #### Install from a release
 
@@ -224,10 +229,15 @@ earlier version of this README can be deleted.
 
 Listing, verifying, and removing work the same way from PowerShell
 (`--hull-toolchain list`, `verify rocky9-systemd`, `remove rocky9-systemd`,
-and `--hull-mirror list`, `verify rocky9`, `remove rocky9`). If you
-recreate the Podman Machine, its toolchain and mirror libraries are removed:
-rerun `--hull-setup` and then register the recipe and optional mirror
-profile again.
+and `--hull-mirror list`, `verify rocky9`, `remove rocky9`).
+
+If you recreate the Podman Machine, the toolchain library inside it is
+removed, but your `rocky9` mirror profile stays on the host in
+`%USERPROFILE%\.config\hull\shared\mirrors\` and the saved `rocky9-systemd`
+recipe in `%USERPROFILE%\.config\hull\shared\toolchains\`. Rerun
+`--hull-setup` and accept its prompt to restore the saved toolchains, or run
+`hull-core --hull-toolchain restore`, which pulls the pinned image again; you
+do not add the recipe or the mirror profile again.
 
 ### macOS (Apple Silicon Podman Machine)
 
@@ -279,9 +289,13 @@ command (and optionally `--hull-mirror add` and `verify`) with any
 configured sandbox wrapper (`hull-core`, `hull-amber`,
 `hull-jade`, etc.), never from `~`.
 
-If you recreate the Podman Machine, its toolchain and mirror libraries are
-removed: rerun `--hull-install` / `--hull-setup`, then register
-`rocky9-systemd` and (optionally) `rocky9` again.
+If you recreate the Podman Machine, the toolchain library inside it is
+removed, but your `rocky9` mirror profile stays on the Mac in
+`~/.config/hull/shared/mirrors/` and the saved `rocky9-systemd` recipe in
+`~/.config/hull/shared/toolchains/`. Rerun `--hull-setup` and accept its
+prompt to restore the saved toolchains, or run
+`hull-core --hull-toolchain restore`, which pulls the pinned image again; you
+do not add the recipe or the mirror profile again.
 
 ## Image reference
 

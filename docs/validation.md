@@ -1,5 +1,52 @@
 # Validation record
 
+## align-image-and-openspec-kits-scripts-docs-and-specs (2026-12-27)
+
+### Environment
+
+- Linux `aarch64`, Python 3.11.2, OpenSpec 2.4.1, rootless Podman without network for the test containers.
+- Host unit tests ran in a fresh private `0700` directory under the workspace `.scratch/<topic>/`, with `TMPDIR`, `HULL_TEST_TMPDIR`, `ROCKY9_TOOLCHAIN_TEST_TMPDIR` and `HULL_REFERENCE_DIR=<workspace>/hull-core`.
+- PowerShell tests ran offline in `localhost/powershell:1.1.0` (PowerShell 7.6.11, non-root user, read-only kit, private tmpfs); PSScriptAnalyzer 1.25.0 ran through `hull-core/tools/powershell.sh`.
+
+### Changes
+
+- `build.sh` and `build.ps1`: the wrapper list names the seven wrappers in README order.
+- `README.md`: the Operators introduction gives the library locations; the Windows CA prerequisites offer host CA trust first and name `hull` in the manual commands; the Windows and macOS recreation notes describe the restored pinned image, the saved recipe and the surviving `rocky9` mirror profile.
+- `CHANGELOG.md`: three `### Fixed` entries under `## [Unreleased]`.
+- `tests/test_build_sh.py` and `tests/build_ps1_tests.ps1`: wrapper-list assertions and the `ReadmeTests` recreation test.
+- `docs/validation.md`: this record.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Task 1.1 baseline on `main` | `tests/test_build_sh.py`: `Ran 27 tests`, `FAILED (failures=2)`; `test_reference_copy.py`: `2` OK; `test_release.py`: `2` OK; PowerShell: `Summary: 11 passed, 0 failed`. Known `aarch64` default-arch failures, identical after the edits: `SandboxCrossValidationTests.test_installed_files_pass_sandbox_container_validation` and `SmokeScriptTests.test_smoke_dnf_mirror_passes_default_and_custom_package_and_cleans_up`. |
+| Task 2.1 red: wrapper-list Python assertions | `tests/test_build_sh.py`: `Ran 27 tests`, `FAILED (failures=3)`; the new assertion failed in `test_default_install_creates_0700_dir_and_separate_registration_hints` alongside the two known failures. |
+| Task 2.2 red: wrapper-list PowerShell assertions | `Summary: 10 passed, 1 failed`; `Default install writes exact recipe and mirror files and separate commands` failed with `registration hint does not name all seven Hull wrappers`. |
+| Task 2.3 green: wrapper list in both scripts | `tests/test_build_sh.py`: `Ran 27 tests`, `FAILED (failures=2)` (the same known failures only); PowerShell: `Summary: 11 passed, 0 failed`; `grep -c hull-opal` reported 1 in each script; `bash -n build.sh` exit 0; PSScriptAnalyzer 1.25.0 exit 0 with 0 findings. |
+| Task 3.1 red: README reconstruction test | `tests/test_build_sh.py`: `Ran 28 tests`, `FAILED (failures=13)`; the 11 new README assertions failed alongside the two known failures. |
+| Task 3.2 green: README edits | `tests/test_build_sh.py`: `Ran 28 tests`, `FAILED (failures=2)` (the same 2 known failures only); Markdown check on `README.md`: `checked 1 files; problems 0`. |
+| Task 4.1: changelog and release metadata | `package_kit.py --check-version` printed `rocky9-systemd-toolchain 1.1.0`; `--extract-notes 1.1.0` matched the unchanged `1.1.0` notes; `test_release.py`: `Ran 2 tests`, `OK`; `git diff main -- CHANGELOG.md` adds only the `### Fixed` entries between `## [Unreleased]` and `## [1.1.0]`. |
+| Task 5.1: full checks on the branch | Host suite: `tests/test_build_sh.py` `Ran 28 tests`, `FAILED (failures=2)` (the same known 2 failures); `test_reference_copy.py` `2` OK; `test_release.py` `2` OK; temp directory empty. PowerShell: `Summary: 11 passed, 0 failed`; PSScriptAnalyzer 0 findings; `bash -n build.sh` exit 0. |
+| Task 5.2: `package_kit.py` checks and dry run | `--check-version` printed `rocky9-systemd-toolchain 1.1.0`; `--check-tag v1.1.0` printed `rocky9-systemd-toolchain v1.1.0`; `--extract-notes 1.1.0` matched the unchanged notes; dry run printed `Packaged rocky9-systemd-toolchain-v1.1.0.tar.gz and rocky9-systemd-toolchain-v1.1.0.zip (10 files)`; `sha256sum -c SHA256SUMS` reported both `OK`. Dry-run digests: tar `b6eb4c13102164306874fcf3656a6e9e11bf081724f43e820c74b966958dc2cf`, zip `df4bde21c1fdc52ebb45b2306c697d68d11b9855a09743125997787e2327f398`. |
+| Task 5.3: scope | `git diff --exit-code main -- VERSION recipes/ mirrors/ .github/ release.json release-smoke.json tests/smoke-dnf-mirror.sh tests/smoke-systemd.sh` exited 0; `git diff --stat main` lists only `build.sh`, `build.ps1`, `README.md`, `CHANGELOG.md`, `docs/validation.md`, `tests/test_build_sh.py`, `tests/build_ps1_tests.ps1` and the change directory. |
+| Task 5.4: text and inventory checks | `git diff --check main` exit 0; CRLF/BOM scan on changed files reported 0 problems; Markdown check on `README.md`, `CHANGELOG.md`, `AGENTS.md` and `docs/validation.md`: `checked 4 files; problems 0`; `legacy-names.py` exit 0 with no output; `update-check.py inventory --repo rocky9-systemd-toolchain` exit 0 with empty `Inventory gaps` and `Copies that differ`. |
+| Task 5.5: OpenSpec validation and archive simulation | `openspec validate align-image-and-openspec-kits-scripts-docs-and-specs --strict`: valid, exit 0; `openspec validate --all --strict`: `Totals: 2 passed, 0 failed (2 items)`, 0 errors and 0 warnings; scratch archive applied `+ 5 added, ~ 2 modified`; post-archive `openspec validate --all --strict`: `Totals: 1 passed, 0 failed (1 items)`, 0 errors and 0 warnings. |
+| Record privacy check | The new validation record contains no workstation path, personal detail or model name; the Markdown check passed on it. |
+| Task 5.7: privacy checks | `python3 -I .github/scripts/privacy.py staged` exit 0 before each commit; `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-image-and-openspec-kits-scripts-docs-and-specs` exit 0 on implementation commit `d71f7c2e43900dcbaa51cb1b0503f0888cf9e56b` and on the final record commit. |
+
+### Unavailable in this session
+
+- **ShellCheck image:** the pinned image `docker.io/koalaman/shellcheck@sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514` is not present in the session engine (`podman image exists` exited 1); `bash -n build.sh` passed instead.
+- **markdownlint:** markdownlint is not installed in this session; the relative-link, anchor and GFM table-cell check replaced it and found no problem.
+- **Live image builds and Hull session smoke tests:** no live image build or live Hull session with a registered kit is available in this session; the images, recipes and smoke scripts were not changed.
+- **Windows PowerShell 5.1, the Windows read-only attribute and a Podman Machine recreation:** these checks need a Windows host, Windows PowerShell 5.1 and a recreated Podman Machine on Windows or macOS; the Linux run covers only the non-Windows paths.
+
+### Follow-up
+
+- Merge the branch locally into `main`; push only when the user asks, then confirm hosted CI `verify` on `x86_64`.
+- Archive the change after review, and verify `openspec validate --all --strict` on the archived result.
+
 ## Kit pin refresh (2026-12-21)
 
 Maintenance update on branch `refresh-kit-pins` (edit commit `ad90241`),
