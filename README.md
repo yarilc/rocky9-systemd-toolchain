@@ -465,10 +465,10 @@ removes its containers on exit.
 Run the installer and schema test suites on the host (no network or container
 pulls required):
 
-- Linux, WSL2, or macOS (use a private `0700` temporary directory for `trusted()` tests; set `HULL_REFERENCE_DIR` to also cross-validate against `hull-core`):
+- Linux, WSL2, or macOS (use a private `0700` temporary directory for `trusted()` tests; set `HULL_REFERENCE_DIR` to also cross-validate against `hull`):
   ```bash
   ROCKY9_TOOLCHAIN_TEST_TMPDIR="$HOME/.cache" \
-      HULL_REFERENCE_DIR=../hull-core \
+      HULL_REFERENCE_DIR=../hull \
       python3 -m unittest discover -s tests -v
   ```
 - Windows PowerShell 5.1 or PowerShell 7:
@@ -487,5 +487,5 @@ Before a version is tagged, an operator runs the offline smoke tests
 release workflow publishes nothing unless that record confirms the tagged
 version on both architectures with no other change since the tested commit.
 Mirror smoke tests are manual checks outside this gate. The shared release
-files come from hull-core; see its `docs/propagation.md`, section "Toolchain
+files come from hull; see its `docs/propagation.md`, section "Toolchain
 kits".
