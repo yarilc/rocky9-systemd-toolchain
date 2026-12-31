@@ -85,7 +85,7 @@ This record holds no check results of these adoptions. The commit message of
 `a0c681f` summarizes the checks that ran for `kit-ref-9`:
 
 - `tests/test_reference_copy.py`: `Ran 2 tests`, OK (0 skips).
-- Unit suite: `Ran 32 tests (25+2+2 passed; 2 known aarch64 default-arch failures)`, OK.
+- Unit suite: `Ran 32 tests`, `FAILED (failures=2)`: both are the pre-existing `aarch64` `x86_64`-digest mismatches (`SandboxCrossValidationTests` and `test_smoke_dnf_mirror_passes_default_and_custom_package_and_cleans_up`).
 - `package_kit.py --check-version` and `git diff --check main`: exit 0.
 
 ### Follow-up
