@@ -56,9 +56,9 @@ Each archive extracts into its own versioned directory, such as `rocky9-systemd-
 Use this workflow on a native Linux host (`x86_64` or `aarch64`) or inside a
 standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its
 own rootless Podman engine and Linux sandbox wrapper. On Apple Silicon macOS
-with Podman Desktop, follow [macOS (Apple Silicon Podman Machine)](#macos-apple-silicon-podman-machine).
-If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed
-Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+with Homebrew `podman` and its `hull` Podman Machine, follow [macOS (Apple Silicon Podman Machine)](#macos-apple-silicon-podman-machine).
+If you run the sandbox from Windows PowerShell with `podman.exe` and its
+WSL-backed `hull` Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
 
 Prerequisites:
 - rootless Podman running as your own non-root user:
@@ -153,14 +153,15 @@ replacing an image toolchain.
 
 ### Windows (Podman Machine)
 
-Use this workflow from Windows PowerShell when the sandbox runs in Podman
-Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux
-sandbox wrapper natively inside a standalone WSL2 Linux distribution instead,
-follow [Linux and WSL](#linux-and-wsl).
+Use this workflow from Windows PowerShell when the sandbox runs in the
+WSL-backed `hull` Podman Machine of `podman.exe`. If you run rootless Podman
+and a Linux sandbox wrapper natively inside a standalone WSL2 Linux
+distribution instead, follow [Linux and WSL](#linux-and-wsl).
 
 Prerequisites:
-- a running rootless Podman Machine with the WSL provider and a configured
-  sandbox wrapper (`--hull-setup`), for registration;
+- `podman.exe` on `PATH` with WSL, and the `hull` Podman Machine that a
+  wrapper's `--hull-install` or `--hull-setup` creates (it may be stopped: the
+  wrappers start and stop it), for registration;
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter;
@@ -242,21 +243,21 @@ do not add the recipe or the mirror profile again.
 ### macOS (Apple Silicon Podman Machine)
 
 Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple
-Silicon (`arm64` / `aarch64`) when running Podman Desktop's Linux Podman
-Machine with a managed sandbox command.
+Silicon (`arm64` / `aarch64`) when running Homebrew `podman` and its `hull`
+Podman Machine with a managed sandbox command.
 
 Prerequisites:
-- a running rootless Podman Machine (`podman machine list`) and a configured
-  macOS sandbox wrapper (`--hull-install` / `--hull-setup`) with an engine
-  image that supports nested systemd cgroup delegation;
+- the `hull` Podman Machine (`podman machine list`) that a wrapper's
+  `--hull-setup` creates (it may be stopped: the wrappers start and stop it),
+  with an engine image that supports nested systemd cgroup delegation;
 - Python 3 on macOS (also required by the sandbox wrapper);
 - keep the kit and `--recipe-dir` under a host path shared with the
   Podman Machine (such as `~/kits/rocky9-systemd-toolchain-v1.1.0` and the default
   `~/.config/rocky9-systemd-toolchain`), outside every sandbox workspace;
 - network access to Docker Hub from the Podman Machine during toolchain
   registration, and to `dl.rockylinux.org` during optional mirror verification
-  (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`
-  and import your CA into the Podman Machine).
+  (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`,
+  which imports the macOS CAs into `hull`).
 
 #### Install from a release
 
@@ -474,8 +475,9 @@ pulls required):
 - Windows PowerShell 5.1 or PowerShell 7:
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
-  pwsh -NoProfile -File tests/build_ps1_tests.ps1
+  pwsh -NoProfile -File tests\build_ps1_tests.ps1
   ```
+  On Linux or macOS with PowerShell 7, run `pwsh -NoProfile -File tests/build_ps1_tests.ps1`.
 
 ### Releasing
 
