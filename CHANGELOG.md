@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The shared release files (`.github/scripts/`, `.github/workflows/` and
+  `tests/test_reference_copy.py`) moved from `kit-ref-6` to `kit-ref-9`
+  (through `kit-ref-7` and `kit-ref-8`), following the monorepo's rename from
+  `hull-core` to `hull`.
+- The recipe check tests assemble `hull-core` from a `hull` checkout
+  (`HULL_REFERENCE_DIR`, or else the sibling `hull`).
+
 ### Fixed
 
 - The registration hint of `build.sh` and `build.ps1` names every Hull
@@ -18,6 +27,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registering them again.
 - The Windows host CA commands in `README.md` name the dedicated `hull`
   Podman Machine.
+- `README.md` names Homebrew `podman` on macOS and `podman.exe` with WSL on
+  Windows instead of Podman Desktop, adds `--hull-install` to Windows
+  prerequisites and drops it from macOS prerequisites, says that
+  `--hull-setup` imports the macOS CAs into `hull`, drops "running" from the
+  machine prerequisites, and uses `tests\build_ps1_tests.ps1` on both Windows
+  test commands (plus `pwsh` on Linux or macOS).
+- The `check_trusted_dir` docstring in `build.sh` names `hull` instead of
+  `hull-core`.
+- `tests/smoke-systemd.sh` and `tests/smoke-dnf-mirror.sh` read the version
+  from `VERSION` in their missing-image diagnostics instead of hardcoding
+  `rocky9-systemd-1.1.0.json`.
 
 ## [1.1.0] - 2026-12-21
 
